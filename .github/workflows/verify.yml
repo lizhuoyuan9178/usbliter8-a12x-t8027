@@ -54,7 +54,7 @@ jobs:
           status=$?
           cat build.log
           if [ "$status" -ne 0 ]; then
-            tail -n 20 build.log | sed 's/^/::error::/'
+            grep -vE '^\[[ 0-9]+/[0-9]+\]' build.log | tail -n 20 | sed 's/^/::error::/'
             exit "$status"
           fi
       - name: Verify UF2 size and hash
