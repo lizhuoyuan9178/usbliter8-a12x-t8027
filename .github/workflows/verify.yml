@@ -31,7 +31,7 @@ jobs:
       - name: Install ARM cross-compiler
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi
+          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi ninja-build make
       - name: Check out Pico SDK 2.2.0
         run: |
           git clone --depth 1 --branch 2.2.0 \
@@ -39,6 +39,8 @@ jobs:
             "$RUNNER_TEMP/pico-sdk"
           git -C "$RUNNER_TEMP/pico-sdk" submodule update --init --depth 1
       - name: Build RW-only firmware
+        env:
+          CMAKE_GENERATOR: Ninja
         run: |
           export PICO_SDK_PATH="$RUNNER_TEMP/pico-sdk"
           export PICO_BOARD=pico2
@@ -46,6 +48,7 @@ jobs:
           arm-none-eabi-gcc --version | head -1
           if command -v arm-none-eabi-g++; then arm-none-eabi-g++ --version | head -1; fi
           cmake --version | head -1
+          ninja --version
           bash ./build_t8027_rw.sh build-ci
       - name: Verify UF2 size and hash
         run: |

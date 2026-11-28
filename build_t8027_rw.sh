@@ -14,8 +14,9 @@ cd "$(dirname "$0")"
 
 BUILD_DIR="${1:-build-t8027-rw}"
 PICO_BOARD="${PICO_BOARD:-pico2}"
+CMAKE_GENERATOR="${CMAKE_GENERATOR:-Unix Makefiles}"
 
-cmake -S . -B "$BUILD_DIR" \
+cmake -G "$CMAKE_GENERATOR" -S . -B "$BUILD_DIR" \
     -DPICO_BOARD="$PICO_BOARD" \
     -DPICO_SDK_PATH="$PICO_SDK_PATH" \
     -DT8027_RW_ONLY=ON
