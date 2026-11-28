@@ -27,11 +27,11 @@ python3 usbliter8-main/tools/elf_to_uf2.py \
 
 构建结果：
 
-- `usbliter8.elf`：677K，SHA-256 `601f9626dc28c51da5f9da11058bc7b5d0b7788590d679b35afa8c6da2401bd5`
+- `usbliter8.elf`：692,332 字节，SHA-256 `f23db004178208e70456826a3a12ae679e1fe53b0bbeda3dd3beaed076d00c0b`
 - `text=53172`，`data=0`，`bss=41572`
 - `handler_t8027_rw` 的 174 字节在 ELF 中从偏移 `25889` 开始逐字节存在。
 - `usbliter8` 字符串在 ELF 偏移 `24916`。
-- UF2：`usbliter8-t8027-rw-only.uf2`，50,688 字节，99 块，SHA-256 `6ec46df40c69a97bf15f2b4d807cec1ce429e493a2ac397906cb8ecee2111df7`
+- UF2：`usbliter8-t8027-rw-only.uf2`，50,688 字节，99 块，SHA-256 `925bbc125e5b35c446628afa9249b759baa557aee9dc1667f89b81b1322db0df`
 
 ## 3. 虚拟 DFU 结果
 
@@ -59,8 +59,8 @@ EXPECTED_ACKS=961 npx tsx demo/t8027_virtual_dfu.ts \
 
 | 文件 | 大小 | SHA-256 |
 |---|---:|---|
-| `usbliter8.elf` | 677K | `601f9626...2401bd5` |
-| `usbliter8-t8027-rw-only.uf2` | 50,688 | `6ec46df4...2111df7` |
+| `usbliter8.elf` | 692,332 | `f23db004...6d00c0b` |
+| `usbliter8-t8027-rw-only.uf2` | 50,688 | `925bbc12...22db0df` |
 
 默认 116 字节 handler 的回归构建也成功：
 
@@ -87,7 +87,7 @@ python3 tools/usbliter8rw.py write 0x19C02D600 test.bin
 ## 6. 仍未验证 / 不要当成已解决
 
 1. 虚拟模型不模拟 T8027 CPU，handler 的 `CUSTOM_TEST/CUSTOM_READ/CUSTOM_WRITE` 没有真正执行。
-2. `descriptors_t8027` 仍是 A12/T8020 的 512 字节模板，没有从 T8027 真机或 ROM 重建。
+2. `descriptors_t8027` 仍是 A12/T8020 的 512 字节模板衍生版；4 个堆链表指针已改为 T8027 的 `0x19c011728`，其余布局没有从 T8027 真机或 ROM 重建。
 3. `JUMP_STATE=0x19C01404A`、`MAIN_TASK_STACK_LR=0x19C01DF08` 仍是推断值。
 4. `DART` 在 T8027 SecureROM 里是否 bypass 未验证；如果不是，usbliter8 在 A12X 上不成立。
 5. 真机 USB 电气时序、`delay=10`、SRAM 窗口、DFU 枚举全部未验证。

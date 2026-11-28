@@ -20,7 +20,9 @@ RW_HANDLER_LEN = 174
 RW_HANDLER_SHA256 = "a1ecdebff8ca99137a49460deaf6ea894683864f00bae2772e693bf665c571a9"
 LEGACY_HANDLER_LEN = 116
 UF2_LEN = 50688
-UF2_SHA256 = "6ec46df40c69a97bf15f2b4d807cec1ce429e493a2ac397906cb8ecee2111df7"
+UF2_SHA256 = "925bbc125e5b35c446628afa9249b759baa557aee9dc1667f89b81b1322db0df"
+T8027_HEAP_POINTER = 0x19C011728
+DESCRIPTOR_POINTER_OFFSETS = (0x18, 0x98, 0x118, 0x1D8)
 
 
 def sha256(data: bytes) -> str:
@@ -112,14 +114,35 @@ def check_artifacts() -> tuple[list[str], list[str]]:
         if len(image) < 25889 + len(rw):
             errors.append(f"{uf2_path.name}: image too small to contain the handler region")
 
-    # This is a known limitation, not a build failure.  The T8027 descriptor
-    # table is still the A12/T8020 template and must be validated on hardware.
+    # The T8027 descriptor table is still derived from the A12/T8020 template,
+    # but the four heap-list pointer words are retargeted to the T8027 heap
+    # object.  This is a static derivation, not a hardware-verified dump.
     t8027_desc = parse_c_array(ROOT / "resources" / "descriptors_t8027.h")
     t8020_desc = parse_c_array(ROOT / "resources" / "descriptors_t8020.h")
-    if t8027_desc == t8020_desc:
+    if len(t8027_desc) != 512 or len(t8020_desc) != 512:
+        errors.append("descriptor templates must both be 512 bytes")
+    else:
+        for offset in DESCRIPTOR_POINTER_OFFSETS:
+            pointer = int.from_bytes(t8027_desc[offset:offset + 8], "little")
+            if pointer != T8027_HEAP_POINTER:
+                errors.append(
+                    f"descriptors_t8027.h: pointer at {offset:#04x} is {pointer:#x}, "
+                    f"expected {T8027_HEAP_POINTER:#x}"
+                )
+        differing = [i for i, (a, b) in enumerate(zip(t8020_desc, t8027_desc)) if a != b]
+        expected = {
+            offset + byte
+            for offset in DESCRIPTOR_POINTER_OFFSETS
+            for byte in range(8)
+        }
+        if not set(differing).issubset(expected):
+            errors.append(
+                "descriptors_t8027.h differs from the A12 template outside the "
+                f"four pointer words: {differing}"
+            )
         warnings.append(
-            "descriptors_t8027.h is byte-identical to descriptors_t8020.h "
-            f"({len(t8027_desc)} bytes); PWND descriptor risk remains."
+            "descriptors_t8027.h: four heap pointers retargeted to "
+            f"{T8027_HEAP_POINTER:#x}; still not hardware-verified."
         )
 
     return errors, warnings

@@ -51,7 +51,7 @@ jobs:
         run: |
           test "$(stat -c%s build-ci/usbliter8-t8027-rw-only.uf2)" = "50688"
           actual="$(sha256sum build-ci/usbliter8-t8027-rw-only.uf2 | cut -d' ' -f1)"
-          expected="6ec46df40c69a97bf15f2b4d807cec1ce429e493a2ac397906cb8ecee2111df7"
+          expected="925bbc125e5b35c446628afa9249b759baa557aee9dc1667f89b81b1322db0df"
           echo "UF2 SHA-256: $actual"
           if [ "$actual" != "$expected" ]; then
             echo "::warning::UF2 hash differs from the documented Ubuntu 22.04 build; check the toolchain."

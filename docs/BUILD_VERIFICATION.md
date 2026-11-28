@@ -26,14 +26,14 @@ Result:
 - output: `build-ci/usbliter8-t8027-rw-only.uf2`
 - size: 50,688 bytes
 - blocks: 99
-- SHA-256: `6ec46df40c69a97bf15f2b4d807cec1ce429e493a2ac397906cb8ecee2111df7`
+- SHA-256: `925bbc125e5b35c446628afa9249b759baa557aee9dc1667f89b81b1322db0df`
 
 The SHA-256 is byte-identical to `firmware/usbliter8-t8027-rw-only.uf2`
 already in the repository.
 
-The checked-in `firmware/usbliter8-rw-only.elf` is a reference ELF built with
-the earlier macOS toolchain. Its bytes are not expected to be identical across
-toolchains; the UF2 is the canonical flashing artifact.
+The checked-in `firmware/usbliter8-rw-only.elf` is the latest Linux reference
+build (692,332 bytes, SHA-256 `f23db004...6d00c0b`). Its bytes are not expected
+to be identical across toolchains; the UF2 is the canonical flashing artifact.
 
 ## Handler checks
 
@@ -43,6 +43,9 @@ toolchains; the UF2 is the canonical flashing artifact.
   `a1ecdebff8ca99137a49460deaf6ea894683864f00bae2772e693bf665c571a9`
 - `resources/handler_t8027.h` is the 116-byte legacy handler
 - the UF2 matches the hash above and embeds the 174-byte handler exactly once
+- the four T8027 heap pointer words in the descriptor template are
+  `0x19c011728`, and no byte outside those pointer words differs from the
+  A12 template
 
 ## Handler emulation
 
@@ -63,9 +66,11 @@ the USB stack, the T8027 target CPU, or DART. Those remain hardware tests.
 
 ## What this does not prove
 
-- The T8027 `descriptors_t8027.h` table is still byte-identical to the A12
-  `descriptors_t8020.h` template. `tools/verify_artifacts.py` reports this as a
-  warning; real PWND has not been observed.
+- The T8027 `descriptors_t8027.h` table is derived from the A12
+  `descriptors_t8020.h` template. Four heap-list pointer words are retargeted
+  to `0x19c011728` from T8027 code cross-references; the rest of the layout
+  remains unverified. `tools/verify_artifacts.py` reports this as a warning;
+  real PWND has not been observed.
 - `JUMP_STATE` / `MAIN_TASK_STACK_LR`-style offsets are not validated by the
   emulator.
 - No real USB timing, DFU state transition, or DART bypass is exercised.

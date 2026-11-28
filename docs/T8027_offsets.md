@@ -19,11 +19,11 @@ ROM SHA-256：
 
 关键核对：
 
-- `analysis/descriptors_t8027.h` 解出的 512 字节与 `analysis/descriptors_t8020.bin` **逐字节相同**，说明它仍是 A12 模板，不是 T8027 实测 descriptor。
+- `descriptors_t8027.h` 仍是 A12 模板的衍生版本；其中 4 个堆链表指针字（偏移 0x18/0x98/0x118/0x1d8）已按 T8027 代码交叉引用改为 `0x19c011728`（A12 为 `0x19c011468`），其余字节仍未用真机堆 dump 验证。
 - `analysis/t8027_usb_task.txt` 是 T8027 地址段真实反汇编，起始 `0x10000c2a0`。
 - T8027 ROM 里能找到 USB config/interface 模板：`0x21c3c` 起 `09 04 00 00 00 fe 01 00 00`，`0x21c45` 起 `07 21 01 0a 00 00 08`。
 - RW-only handler 已编到 **174 字节**，可以装进 188 字节保守窗口；资源头 `resources/handler_t8027_rw.h`，CMake 开关 `-DT8027_RW_ONLY=ON`。
-- `T8027_RW_ONLY=ON` 固件已在云主机编出，UF2 为 `a12x-firmware/usbliter8-t8027-rw-only.uf2`（50,688 字节，99 块，SHA-256 `6ec46df40c69a97bf15f2b4d807cec1ce429e493a2ac397906cb8ecee2111df7`）；虚拟 DFU 961 ACK 到达 `pwned=true`。
+- `T8027_RW_ONLY=ON` 固件已在云主机编出，UF2 为 `a12x-firmware/usbliter8-t8027-rw-only.uf2`（50,688 字节，99 块，SHA-256 `925bbc125e5b35c446628afa9249b759baa557aee9dc1667f89b81b1322db0df`）；虚拟 DFU 961 ACK 到达 `pwned=true`。
 
 ## 这次实际改了什么
 
@@ -105,7 +105,7 @@ TARGET=t8027 ./make_macos.sh
 
 | 项目 | 现状 | 风险 |
 |---|---|---|
-| `descriptors_t8027` | 仍复用 A12 的 `0x200` 字节堆块模板 | **最大未验证点**，已逐字节确认与 `descriptors_t8020.h` 完全相同（512/512 字节），不是 T8027 实测数据 |
+| `descriptors_t8027` | A12 的 `0x200` 字节堆块模板 + T8027 指针修正 | **最大未验证点**；4 个堆链表指针已改为 `0x19c011728`，其余布局仍需真机 dump 确认 |
 | `JUMP_STATE` | `0x19C01404A` 为推断值 | 错则 PWND 后跳转失败 |
 | `MAIN_TASK_STACK_LR` | `0x19C01DF08` 与 T8020 相同，推断 | 错则 `CUSTOM_BOOT` 写错栈槽 |
 | `handler_t8027` | 默认 resource 仍是 116B（仅 `CUSTOM_DEMOTE`/`CUSTOM_BOOT`）；`build/handler_t8027.bin` 是 266B 全功能，RW-only 是 174B | 默认固件没有读/写；要 dump 用 `-DT8027_RW_ONLY=ON` |
@@ -115,14 +115,14 @@ TARGET=t8027 ./make_macos.sh
 
 ## 下一步建议（按优先级）
 
-1. **先不要改 descriptor 模板**：`descriptors_t8027` 是 A12 复用，若没有 T8027 ROM/真机数据，改只会引入新的错误。
+1. **descriptor 模板只做了有依据的指针修正**：`descriptors_t8027` 的 4 个堆链表指针按 T8027 代码改为 `0x19c011728`；没有真机 dump 前，不要改其余布局。
 2. **PWND 后第一件事**：用扩展 handler 读 `0x239100B00`（`DOEPCTL0`）、`0x239100B10`（`DOEPTSIZ0`）、`0x239100B14`（`DOEPDMA0`），并在 OUT DONE 后回读，拿真实 DMA 指针。
 3. **再 dump SecureROM**：确认 `HANDLE_USB_REQ`、`PLATFORM_DEMOTE`、`PLATFORM_SET_REMOTE_BOOT`、`JUMP_AWAY`、`MAIN_TASK_STACK_LR` 是否与当前常量一致。
-4. **最后才动 descriptor / heap 模板**：用真实 dump 的 USB descriptor 和堆块布局替换 A12 模板。
+4. **最后才动 descriptor / heap 模板**：用真实 dump 的 USB descriptor 和堆块布局确认/替换当前模板。
 
 ## 一句话结论
 
-Mac 侧源码现在有完整的 T8027 exploit 偏移、可编译的 T8027 handler target，以及修正后的 CPID 映射；但 **T8027 仍然不是“已验证可用”**，`descriptors_t8027` 和 `JUMP_STATE` 仍是推断，必须靠 RP2350 真机 PWND 后的 dump 来定稿。
+Mac 侧源码现在有完整的 T8027 exploit 偏移、可编译的 T8027 handler target，以及修正后的 CPID 映射；但 **T8027 仍然不是“已验证可用”**，`descriptors_t8027`（除已修正的 4 个指针外）和 `JUMP_STATE` 仍是推断，必须靠 RP2350 真机 PWND 后的 dump 来定稿。
 
 ## 本轮新增的 Mac 侧文件/校验
 
@@ -130,7 +130,7 @@ Mac 侧源码现在有完整的 T8027 exploit 偏移、可编译的 T8027 handle
 - `a12x-tools/src/usbliter8-main/usb_req_handler/make_macos.sh`：不依赖 `vmacho` 的 handler 构建脚本。
 - `a12x-tools/src/usbliter8-main/tools/macho_text.py`：从 Mach-O 的 `__TEXT,__text` 提取原始 handler 字节。
 - `a12x-firmware/usbliter8-t8027-pico2.uf2`：旧保守 UF2，50,688 字节，99 个标准 512 字节块，family `0xE48BFF59`，SHA-256 `EF866F6B34B23DD7B303350E1CC91ED5D406ADC16FAB7B4A4B09F8907C7844EE`；未真机验证。
-- `a12x-firmware/usbliter8-t8027-rw-only.uf2`：174B RW-only UF2，50,688 字节，99 块，SHA-256 `6ec46df40c69a97bf15f2b4d807cec1ce429e493a2ac397906cb8ecee2111df7`；虚拟 DFU 961 ACK 通过。
+- `a12x-firmware/usbliter8-t8027-rw-only.uf2`：174B RW-only UF2，50,688 字节，99 块，SHA-256 `925bbc125e5b35c446628afa9249b759baa557aee9dc1667f89b81b1322db0df`；虚拟 DFU 961 ACK 通过。
 - `a12x-firmware/usbliter8.elf`：对应 ELF，676K。
 - `a12x-firmware/exploit.c.linux`：Linux 侧同版本 `exploit.c`，与 Mac 侧 `src/usbliter8-main/exploit.c` 的 SHA-256 完全一致（`d6e03d8c...e9262d5f`）。
 

@@ -59,8 +59,8 @@ a1ecdebff8ca99137a49460deaf6ea894683864f00bae2772e693bf665c571a9
 
 Mac 源码已打包到云主机，用 `arm-none-eabi-gcc 10.3.1` 编出 `T8027_RW_ONLY=ON` 固件：
 
-- ELF：677K，SHA-256 `601f9626dc28c51da5f9da11058bc7b5d0b7788590d679b35afa8c6da2401bd5`
-- UF2：`a12x-firmware/usbliter8-t8027-rw-only.uf2`，50,688 字节，99 块，SHA-256 `6ec46df40c69a97bf15f2b4d807cec1ce429e493a2ac397906cb8ecee2111df7`
+- ELF：692,332 字节，SHA-256 `f23db004178208e70456826a3a12ae679e1fe53b0bbeda3dd3beaed076d00c0b`
+- UF2：`a12x-firmware/usbliter8-t8027-rw-only.uf2`，50,688 字节，99 块，SHA-256 `925bbc125e5b35c446628afa9249b759baa557aee9dc1667f89b81b1322db0df`
 - 174 字节 handler 在 ELF 偏移 `25889` 起逐字节存在
 - 虚拟 DFU：`EXPECTED_ACKS=961`，`pwned=true`，`pwnedAt=356748181`，6 个 SETUP
 
@@ -117,7 +117,7 @@ handler 位于 `0x330..0x43A`，落在 `0x440` 前；`SET32` 的 `target < start
 ## 6. 仍未验证
 
 - `0x19C018440` 新窗口在真实 T8027 SRAM 的占用；
-- `descriptors_t8027` 仍是 A12 512 字节模板；
+- `descriptors_t8027` 仍是 A12 512 字节模板衍生版；4 个堆链表指针已改为 T8027 的 `0x19c011728`，其余布局未验证；
 - `JUMP_STATE`、`MAIN_TASK_STACK_LR` 是推断值；
 - `CUSTOM_READ` 直接指针返回是否会被 USB 栈的拷贝路径接受（模拟器不做真实 DMA）；
 - `tools/usbliter8rw.py` 只做了 fake-device 协议编码测试，未接真机。

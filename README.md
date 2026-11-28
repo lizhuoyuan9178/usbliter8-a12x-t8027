@@ -45,7 +45,7 @@ Unicorn emulation of the handler, and a client-to-handler end-to-end path for
 `CUSTOM_TEST` / `CUSTOM_READ` / `CUSTOM_WRITE`.
 A clean Ubuntu 22.04 rebuild with Pico SDK 2.2.0 and GCC 10.3.1 produces a
 byte-identical UF2 with SHA-256
-`6ec46df40c69a97bf15f2b4d807cec1ce429e493a2ac397906cb8ecee2111df7`.
+`925bbc125e5b35c446628afa9249b759baa557aee9dc1667f89b81b1322db0df`.
 See `docs/BUILD_VERIFICATION.md` for the full record.
 
 ## Verification boundary

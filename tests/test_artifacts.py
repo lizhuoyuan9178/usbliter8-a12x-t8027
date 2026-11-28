@@ -30,7 +30,7 @@ class ArtifactTests(unittest.TestCase):
         self.assertEqual(len(data), 50688)
         self.assertEqual(
             artifacts.sha256(data),
-            "6ec46df40c69a97bf15f2b4d807cec1ce429e493a2ac397906cb8ecee2111df7",
+            "925bbc125e5b35c446628afa9249b759baa557aee9dc1667f89b81b1322db0df",
         )
 
     def test_uf2_contains_the_rw_handler(self):
