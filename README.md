@@ -1,5 +1,7 @@
 # usbliter8-a12x-t8027
 
+[![verify](https://github.com/lizhuoyuan9178/usbliter8-a12x-t8027/actions/workflows/verify.yml/badge.svg)](https://github.com/lizhuoyuan9178/usbliter8-a12x-t8027/actions/workflows/verify.yml)
+
 Experimental A12X/T8027 (iPad Pro 2018) port work based on
 [prdgmshift/usbliter8](https://github.com/prdgmshift/usbliter8).
 

@@ -35,6 +35,17 @@ The checked-in `firmware/usbliter8-rw-only.elf` is the latest Linux reference
 build (692,332 bytes, SHA-256 `f23db004...6d00c0b`). Its bytes are not expected
 to be identical across toolchains; the UF2 is the canonical flashing artifact.
 
+## CI result
+
+The GitHub Actions `verify` workflow now passes both jobs on `ubuntu-22.04`:
+
+- `host-tests`: artifact check + 24 host tests
+- `firmware-build`: Pico SDK 2.2.0 checkout, ARM GCC build, UF2 size/hash check
+
+The earlier `firmware-build` failure was `ModuleNotFoundError: No module named
+'elftools'` in `tools/elf_to_uf2.py`; the workflow now installs `pyelftools`
+before building.
+
 ## Handler checks
 
 `python3 tools/verify_artifacts.py` confirms:
