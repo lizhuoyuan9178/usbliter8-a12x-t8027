@@ -55,6 +55,8 @@ Unicorn and checks:
 - the `wValue=0xffff/wIndex=0xffff` legacy setter is ignored
 - zero-length writes return without copying
 - unknown requests tail-branch to `HANDLE_USB_REQ`
+- the `usbliter8rw.py` client drives the emulated handler end-to-end for
+  `CUSTOM_TEST`, `CUSTOM_READ`, and `CUSTOM_WRITE`
 
 This emulates the handler's instruction-level behavior. It does not emulate
 the USB stack, the T8027 target CPU, or DART. Those remain hardware tests.

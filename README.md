@@ -15,6 +15,8 @@ it does not claim a working A12X jailbreak.
 - `build_t8027_rw.sh`: builds the RP2350 firmware with
   `-DT8027_RW_ONLY=ON`
 - `tools/usbliter8rw.py`: small pyusb client for the RW-only handler
+- `tools/handler_emulator.py`: host-side Unicorn harness that executes the
+  committed 174-byte handler without hardware
 - `firmware/usbliter8-t8027-rw-only.uf2`: 174B-handler build, 50,688 bytes
 - `docs/`: T8027 offsets, handler port notes, and virtual-DFU verification
 
@@ -38,8 +40,9 @@ python3 tools/verify_artifacts.py
 python3 -m unittest discover -s tests -v
 ```
 
-The tests cover the client protocol, the committed handler hashes, and an
-AArch64 Unicorn emulation of `CUSTOM_TEST` / `CUSTOM_READ` / `CUSTOM_WRITE`.
+The tests cover the client protocol, committed handler hashes, an AArch64
+Unicorn emulation of the handler, and a client-to-handler end-to-end path for
+`CUSTOM_TEST` / `CUSTOM_READ` / `CUSTOM_WRITE`.
 A clean Ubuntu 22.04 rebuild with Pico SDK 2.2.0 and GCC 10.3.1 produces a
 byte-identical UF2 with SHA-256
 `6ec46df40c69a97bf15f2b4d807cec1ce429e493a2ac397906cb8ecee2111df7`.
