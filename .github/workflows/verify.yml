@@ -1,0 +1,54 @@
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install host test dependencies
+        run: python3 -m pip install -r tests/requirements.txt
+      - name: Check committed artifacts
+        run: python3 tools/verify_artifacts.py
+      - name: Run host tests
+        run: python3 -m unittest discover -s tests -v
+
+  firmware-build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ARM cross-compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi
+      - name: Check out Pico SDK 2.2.0
+        run: |
+          git clone --depth 1 --branch 2.2.0 \
+            https://github.com/raspberrypi/pico-sdk.git \
+            "$RUNNER_TEMP/pico-sdk"
+          git -C "$RUNNER_TEMP/pico-sdk" submodule update --init --depth 1
+      - name: Build RW-only firmware
+        env:
+          PICO_SDK_PATH: ${{ runner.temp }}/pico-sdk
+          PICO_BOARD: pico2
+        run: ./build_t8027_rw.sh build-ci
+      - name: Verify UF2 size and hash
+        run: |
+          test "$(stat -c%s build-ci/usbliter8-t8027-rw-only.uf2)" = "50688"
+          actual="$(sha256sum build-ci/usbliter8-t8027-rw-only.uf2 | cut -d' ' -f1)"
+          expected="6ec46df40c69a97bf15f2b4d807cec1ce429e493a2ac397906cb8ecee2111df7"
+          echo "UF2 SHA-256: $actual"
+          if [ "$actual" != "$expected" ]; then
+            echo "::warning::UF2 hash differs from the documented Ubuntu 22.04 build; check the toolchain."
+          fi

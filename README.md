@@ -29,6 +29,22 @@ See `build_t8027_rw.sh`; it requires `PICO_SDK_PATH`, `PICO_BOARD=pico2`, and
 `arm-none-eabi-gcc`. The handler-only build scripts are under
 `usb_req_handler/`.
 
+## Software verification
+
+Run the artifact check and the host-side tests:
+
+```sh
+python3 tools/verify_artifacts.py
+python3 -m unittest discover -s tests -v
+```
+
+The tests cover the client protocol, the committed handler hashes, and an
+AArch64 Unicorn emulation of `CUSTOM_TEST` / `CUSTOM_READ` / `CUSTOM_WRITE`.
+A clean Ubuntu 22.04 rebuild with Pico SDK 2.2.0 and GCC 10.3.1 produces a
+byte-identical UF2 with SHA-256
+`6ec46df40c69a97bf15f2b4d807cec1ce429e493a2ac397906cb8ecee2111df7`.
+See `docs/BUILD_VERIFICATION.md` for the full record.
+
 ## Verification boundary
 
 The included UF2 was built and run against a packet-level RP2350 virtual DFU

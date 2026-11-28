@@ -24,6 +24,6 @@ cmake --build "$BUILD_DIR" -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 
 python3 tools/elf_to_uf2.py \
     "$BUILD_DIR/usbliter8.elf" \
-    "$BUILD_DIR/usbliter8-t8027-rw.uf2"
+    "$BUILD_DIR/usbliter8-t8027-rw-only.uf2"
 
-ls -lh "$BUILD_DIR/usbliter8-t8027-rw.uf2"
+ls -lh "$BUILD_DIR/usbliter8-t8027-rw-only.uf2"
