@@ -49,7 +49,14 @@ jobs:
           if command -v arm-none-eabi-g++; then arm-none-eabi-g++ --version | head -1; fi
           cmake --version | head -1
           ninja --version
-          bash ./build_t8027_rw.sh build-ci
+          set +e
+          bash ./build_t8027_rw.sh build-ci > build.log 2>&1
+          status=$?
+          cat build.log
+          if [ "$status" -ne 0 ]; then
+            tail -n 20 build.log | sed 's/^/::error::/'
+            exit "$status"
+          fi
       - name: Verify UF2 size and hash
         run: |
           test "$(stat -c%s build-ci/usbliter8-t8027-rw-only.uf2)" = "50688"
