@@ -48,6 +48,13 @@ byte-identical UF2 with SHA-256
 `925bbc125e5b35c446628afa9249b759baa557aee9dc1667f89b81b1322db0df`.
 See `docs/BUILD_VERIFICATION.md` for the full record.
 
+## Hardware test plan
+
+When the iPad and RP2350 board are available, follow
+[`docs/HARDWARE_TEST_PLAN.md`](docs/HARDWARE_TEST_PLAN.md). It covers the
+first PWND run, the RW smoke test, failure capture, and rollback. Do not
+start with write commands.
+
 ## Verification boundary
 
 The included UF2 was built and run against a packet-level RP2350 virtual DFU
