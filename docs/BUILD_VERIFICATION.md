@@ -11,7 +11,7 @@ host. It is not a real-device test.
 - `gcc-arm-none-eabi` 10.3.1 (`15:10.3-2021.07-4`)
 - `libnewlib-arm-none-eabi` 3.3.0
 - Pico SDK `2.2.0` (`a1438df`)
-- Python 3.12, `unicorn` 2.1.4, `pyelftools`
+- Python 3.12, `unicorn` 2.1.4 (the ELF-to-UF2 converter uses only stdlib)
 
 ## Firmware rebuild
 
@@ -43,8 +43,8 @@ The GitHub Actions `verify` workflow now passes both jobs on `ubuntu-22.04`:
 - `firmware-build`: Pico SDK 2.2.0 checkout, ARM GCC build, UF2 size/hash check
 
 The earlier `firmware-build` failure was `ModuleNotFoundError: No module named
-'elftools'` in `tools/elf_to_uf2.py`; the workflow now installs `pyelftools`
-before building.
+'elftools'` in `tools/elf_to_uf2.py`. The converter now has a standard-library
+ELF32/ELF64 parser and a regression test that regenerates the committed UF2.
 
 ## Handler checks
 
@@ -54,7 +54,8 @@ before building.
   `a1ecdebff8ca99137a49460deaf6ea894683864f00bae2772e693bf665c571a9`
 - `resources/handler_t8027.h` is the 116-byte legacy handler
 - the UF2 matches the hash above, carries RP2350 family ID `0xE48BFF59` in
-  every block, and embeds the 174-byte handler exactly once
+  every block, has a contiguous block address map, and embeds the 174-byte
+  handler exactly once at payload offset 21,793
 - the four T8027 heap pointer words in the descriptor template are
   `0x19c011728`, and no byte outside those pointer words differs from the
   A12 template

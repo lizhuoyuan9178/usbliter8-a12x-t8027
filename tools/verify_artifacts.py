@@ -22,6 +22,11 @@ LEGACY_HANDLER_LEN = 116
 UF2_LEN = 50688
 UF2_SHA256 = "925bbc125e5b35c446628afa9249b759baa557aee9dc1667f89b81b1322db0df"
 UF2_FAMILY_ID = 0xE48BFF59
+UF2_IMAGE_LEN = 47124
+UF2_FIRST_ADDR = 0x10000000
+UF2_LAST_ADDR = 0x1000B638
+UF2_BLOCK_PAYLOAD = 476
+RW_HANDLER_UF2_OFFSET = 21793
 T8027_HEAP_POINTER = 0x19C011728
 DESCRIPTOR_POINTER_OFFSETS = (0x18, 0x98, 0x118, 0x1D8)
 
@@ -80,6 +85,14 @@ def parse_uf2(data: bytes) -> tuple[bytes, int]:
     return bytes(payload), blocks
 
 
+def uf2_block_addresses(data: bytes) -> list[int]:
+    """Return the target address of every 512-byte UF2 block."""
+    return [
+        int.from_bytes(data[offset + 12:offset + 16], "little")
+        for offset in range(0, len(data), UF2_BLOCK_SIZE)
+    ]
+
+
 def uf2_family_ids(data: bytes) -> set[int]:
     """Return the family IDs stamped in UF2 blocks."""
     families: set[int] = set()
@@ -121,15 +134,33 @@ def check_artifacts() -> tuple[list[str], list[str]]:
     else:
         if blocks != 99:
             errors.append(f"{uf2_path.name}: {blocks} blocks, expected 99")
+        addresses = uf2_block_addresses(uf2)
+        if addresses:
+            if addresses[0] != UF2_FIRST_ADDR:
+                errors.append(
+                    f"{uf2_path.name}: first block address {addresses[0]:#x} != {UF2_FIRST_ADDR:#x}"
+                )
+            if addresses[-1] != UF2_LAST_ADDR:
+                errors.append(
+                    f"{uf2_path.name}: last block address {addresses[-1]:#x} != {UF2_LAST_ADDR:#x}"
+                )
+            if any(b - a != UF2_BLOCK_PAYLOAD for a, b in zip(addresses, addresses[1:])):
+                errors.append(f"{uf2_path.name}: block addresses are not contiguous")
+        if len(image) != UF2_IMAGE_LEN:
+            errors.append(f"{uf2_path.name}: payload is {len(image)} bytes, expected {UF2_IMAGE_LEN}")
         families = uf2_family_ids(uf2)
         if families != {UF2_FAMILY_ID}:
             errors.append(
                 f"{uf2_path.name}: family IDs {families} != {{{UF2_FAMILY_ID:#x}}}"
             )
-        if rw not in image:
-            errors.append(f"{uf2_path.name}: 174-byte RW handler is not embedded in the image")
-        if len(image) < 25889 + len(rw):
-            errors.append(f"{uf2_path.name}: image too small to contain the handler region")
+        handler_offset = image.find(rw)
+        if handler_offset != RW_HANDLER_UF2_OFFSET:
+            errors.append(
+                f"{uf2_path.name}: RW handler at payload offset {handler_offset}, "
+                f"expected {RW_HANDLER_UF2_OFFSET}"
+            )
+        if image.count(rw) != 1:
+            errors.append(f"{uf2_path.name}: RW handler appears {image.count(rw)} times, expected once")
 
     # The T8027 descriptor table is still derived from the A12/T8020 template,
     # but the four heap-list pointer words are retargeted to the T8027 heap

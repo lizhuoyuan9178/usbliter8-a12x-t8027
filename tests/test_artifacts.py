@@ -33,6 +33,20 @@ class ArtifactTests(unittest.TestCase):
             "925bbc125e5b35c446628afa9249b759baa557aee9dc1667f89b81b1322db0df",
         )
 
+    def test_uf2_block_map_is_contiguous(self):
+        data = (ROOT / "firmware" / "usbliter8-t8027-rw-only.uf2").read_bytes()
+        addresses = artifacts.uf2_block_addresses(data)
+        self.assertEqual(addresses[0], 0x10000000)
+        self.assertEqual(addresses[-1], 0x1000B638)
+        self.assertEqual({b - a for a, b in zip(addresses, addresses[1:])}, {476})
+
+    def test_uf2_handler_offset_and_count(self):
+        data = (ROOT / "firmware" / "usbliter8-t8027-rw-only.uf2").read_bytes()
+        handler = artifacts.parse_c_array(ROOT / "resources" / "handler_t8027_rw.h")
+        image, _ = artifacts.parse_uf2(data)
+        self.assertEqual(image.find(handler), 21793)
+        self.assertEqual(image.count(handler), 1)
+
     def test_uf2_has_the_rp2350_family_id(self):
         data = (ROOT / "firmware" / "usbliter8-t8027-rw-only.uf2").read_bytes()
         self.assertEqual(artifacts.uf2_family_ids(data), {0xE48BFF59})

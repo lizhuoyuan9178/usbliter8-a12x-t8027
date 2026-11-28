@@ -1,6 +1,5 @@
 import sys
 import struct
-from elftools.elf.elffile import ELFFile
 
 FAMILY_ID = 0xE48BFF59  # RP2350 ARM
 UF2_MAGIC_START0 = 0x0A324655
@@ -11,17 +10,54 @@ PAYLOAD_SIZE = 476  # 512-byte UF2 block: 32-byte header + 476 data + 4-byte mag
 
 
 def load_segments(path):
+    """Load file-backed PT_LOAD segments from a little-endian ELF64 file.
+
+    This deliberately uses only the standard library: CI kept failing because
+    pyelftools was not installed on the runner, and the ELF format we consume
+    is fixed (RP2350 ARM, ELF64 little-endian).
+    """
     with open(path, 'rb') as f:
-        elf = ELFFile(f)
-        segments = []
-        for seg in elf.iter_segments():
-            if seg['p_type'] != 'PT_LOAD':
-                continue
-            if seg['p_filesz'] == 0:
-                continue
-            data = seg.data()[:seg['p_filesz']]
-            segments.append((seg['p_paddr'], data))
-        return segments
+        data = f.read()
+    if len(data) < 64:
+        raise ValueError(f'{path}: file is too small to be an ELF64')
+    if data[:4] != b'\x7fELF':
+        raise ValueError(f'{path}: not an ELF file')
+    is64 = data[4] == 2
+    if data[4] not in (1, 2):
+        raise ValueError(f'{path}: unsupported ELF class {data[4]}')
+    if data[5] != 1:
+        raise ValueError(f'{path}: expected little-endian ELF')
+    if is64:
+        e_phoff = struct.unpack_from('<Q', data, 32)[0]
+        e_phentsize = struct.unpack_from('<H', data, 54)[0]
+        e_phnum = struct.unpack_from('<H', data, 56)[0]
+        min_phentsize = 56
+        off_off, off_paddr, off_filesz = 8, 16, 32
+        pack = '<Q'
+    else:
+        e_phoff = struct.unpack_from('<I', data, 28)[0]
+        e_phentsize = struct.unpack_from('<H', data, 42)[0]
+        e_phnum = struct.unpack_from('<H', data, 44)[0]
+        min_phentsize = 32
+        off_off, off_paddr, off_filesz = 4, 12, 16
+        pack = '<I'
+    if e_phentsize < min_phentsize:
+        raise ValueError(f'{path}: unsupported program header size {e_phentsize}')
+    if e_phoff + e_phentsize * e_phnum > len(data):
+        raise ValueError(f'{path}: program header table is outside the file')
+    segments = []
+    for i in range(e_phnum):
+        off = e_phoff + i * e_phentsize
+        p_type = struct.unpack_from('<I', data, off)[0]
+        p_offset = struct.unpack_from(pack, data, off + off_off)[0]
+        p_paddr = struct.unpack_from(pack, data, off + off_paddr)[0]
+        p_filesz = struct.unpack_from(pack, data, off + off_filesz)[0]
+        if p_type != 1 or p_filesz == 0:  # PT_LOAD
+            continue
+        if p_offset + p_filesz > len(data):
+            raise ValueError(f'{path}: PT_LOAD segment {i} is outside the file')
+        segments.append((p_paddr, data[p_offset:p_offset + p_filesz]))
+    return segments
 
 
 def merge_segments(segments):
