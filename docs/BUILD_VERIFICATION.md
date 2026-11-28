@@ -47,6 +47,27 @@ to be identical across toolchains; the UF2 is the canonical flashing artifact.
   `0x19c011728`, and no byte outside those pointer words differs from the
   A12 template
 
+## Virtual DFU smoke test (after descriptor pointer fix)
+
+The rebuilt UF2 was run against the packet-level T8027 virtual DFU model:
+
+```sh
+EXPECTED_ACKS=961 npx tsx demo/t8027_virtual_dfu.ts \
+  build-ci/usbliter8-t8027-rw-only.uf2 329000000 140000000
+```
+
+Result:
+
+- `pwned=true`
+- `pwnedAt=356748181` cycles
+- `crazyAcks=961`
+- `setupRequests=6`
+- final PID sequence `a5,a5,a5,a5`
+
+This confirms the four retargeted descriptor pointer words did not break the
+packet-level exploit flow in the model. It still does not prove that the
+SecureROM heap layout is correct on a real T8027.
+
 ## Handler emulation
 
 `python3 -m unittest discover -s tests -v` runs the AArch64 handler in
