@@ -42,7 +42,7 @@ toolchains; the UF2 is the canonical flashing artifact.
 - `resources/handler_t8027_rw.h` is 174 bytes with SHA-256
   `a1ecdebff8ca99137a49460deaf6ea894683864f00bae2772e693bf665c571a9`
 - `resources/handler_t8027.h` is the 116-byte legacy handler
-- the UF2 matches the hash above
+- the UF2 matches the hash above and embeds the 174-byte handler exactly once
 
 ## Handler emulation
 

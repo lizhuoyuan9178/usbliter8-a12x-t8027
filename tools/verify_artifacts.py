@@ -41,6 +41,42 @@ def parse_c_array(path: Path) -> bytes:
     return bytes(int(value, 16) for value in values)
 
 
+UF2_MAGIC_START0 = 0x0A324655
+UF2_MAGIC_START1 = 0x9E5D5157
+UF2_MAGIC_END = 0x0AB16F30
+UF2_BLOCK_SIZE = 512
+
+
+def parse_uf2(data: bytes) -> tuple[bytes, int]:
+    """Return concatenated payloads and block count from a UF2 image."""
+    if len(data) % UF2_BLOCK_SIZE:
+        raise ValueError("UF2 length is not a multiple of 512")
+    payload = bytearray()
+    blocks = 0
+    for offset in range(0, len(data), UF2_BLOCK_SIZE):
+        block = data[offset:offset + UF2_BLOCK_SIZE]
+        start0, start1, _flags, _addr, size, _block_no, _num_blocks, _family, end = (
+            int.from_bytes(block[0:4], "little"),
+            int.from_bytes(block[4:8], "little"),
+            int.from_bytes(block[8:12], "little"),
+            int.from_bytes(block[12:16], "little"),
+            int.from_bytes(block[16:20], "little"),
+            int.from_bytes(block[20:24], "little"),
+            int.from_bytes(block[24:28], "little"),
+            int.from_bytes(block[28:32], "little"),
+            int.from_bytes(block[508:512], "little"),
+        )
+        if start0 != UF2_MAGIC_START0 or start1 != UF2_MAGIC_START1:
+            raise ValueError(f"UF2 block {blocks} has bad start magic")
+        if end != UF2_MAGIC_END:
+            raise ValueError(f"UF2 block {blocks} has bad end magic")
+        if size > 476:
+            raise ValueError(f"UF2 block {blocks} payload too large: {size}")
+        payload.extend(block[32:32 + size])
+        blocks += 1
+    return bytes(payload), blocks
+
+
 def check_artifacts() -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
@@ -63,6 +99,18 @@ def check_artifacts() -> tuple[list[str], list[str]]:
         errors.append(f"{uf2_path.name}: {len(uf2)} bytes, expected {UF2_LEN}")
     if sha256(uf2) != UF2_SHA256:
         errors.append(f"{uf2_path.name}: sha256 {sha256(uf2)} != {UF2_SHA256}")
+
+    try:
+        image, blocks = parse_uf2(uf2)
+    except ValueError as exc:
+        errors.append(f"{uf2_path.name}: {exc}")
+    else:
+        if blocks != 99:
+            errors.append(f"{uf2_path.name}: {blocks} blocks, expected 99")
+        if rw not in image:
+            errors.append(f"{uf2_path.name}: 174-byte RW handler is not embedded in the image")
+        if len(image) < 25889 + len(rw):
+            errors.append(f"{uf2_path.name}: image too small to contain the handler region")
 
     # This is a known limitation, not a build failure.  The T8027 descriptor
     # table is still the A12/T8020 template and must be validated on hardware.

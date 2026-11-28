@@ -33,6 +33,13 @@ class ArtifactTests(unittest.TestCase):
             "6ec46df40c69a97bf15f2b4d807cec1ce429e493a2ac397906cb8ecee2111df7",
         )
 
+    def test_uf2_contains_the_rw_handler(self):
+        rw = artifacts.parse_c_array(ROOT / "resources" / "handler_t8027_rw.h")
+        uf2 = (ROOT / "firmware" / "usbliter8-t8027-rw-only.uf2").read_bytes()
+        image, blocks = artifacts.parse_uf2(uf2)
+        self.assertEqual(blocks, 99)
+        self.assertEqual(image.count(rw), 1)
+
     def test_descriptor_template_limitation_is_visible(self):
         # Do not fail the build for this: it is the documented PWND risk.
         _errors, warnings = artifacts.check_artifacts()
