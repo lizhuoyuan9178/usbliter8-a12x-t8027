@@ -42,7 +42,12 @@ jobs:
         env:
           PICO_SDK_PATH: ${{ runner.temp }}/pico-sdk
           PICO_BOARD: pico2
-        run: ./build_t8027_rw.sh build-ci
+        run: |
+          bash -n build_t8027_rw.sh
+          arm-none-eabi-gcc --version | head -1
+          arm-none-eabi-g++ --version | head -1
+          cmake --version | head -1
+          bash ./build_t8027_rw.sh build-ci
       - name: Verify UF2 size and hash
         run: |
           test "$(stat -c%s build-ci/usbliter8-t8027-rw-only.uf2)" = "50688"
