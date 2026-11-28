@@ -59,6 +59,15 @@ When the iPad and RP2350 board are available, follow
 first PWND run, the RW smoke test, failure capture, and rollback. Do not
 start with write commands.
 
+## Host compatibility
+
+This repository's host path has been exercised on macOS 13.7.8 (x86_64); it has
+no macOS 14-only API dependency. The official tutorial's "macOS 14 or higher"
+line is a host/tutorial requirement, mainly relevant to its Homebrew /
+`irecovery` setup. See
+[`docs/HOST_COMPATIBILITY.md`](docs/HOST_COMPATIBILITY.md) for the step-by-step
+split and the recommended macOS 13 path.
+
 ## Verification boundary
 
 The included UF2 was built and run against a packet-level RP2350 virtual DFU
