@@ -11,7 +11,7 @@ host. It is not a real-device test.
 - `gcc-arm-none-eabi` 10.3.1 (`15:10.3-2021.07-4`)
 - `libnewlib-arm-none-eabi` 3.3.0
 - Pico SDK `2.2.0` (`a1438df`)
-- Python 3.12, `unicorn` 2.1.4
+- Python 3.12, `unicorn` 2.1.4, `pyelftools`
 
 ## Firmware rebuild
 

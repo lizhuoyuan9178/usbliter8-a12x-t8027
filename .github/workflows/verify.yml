@@ -38,6 +38,8 @@ jobs:
             https://github.com/raspberrypi/pico-sdk.git \
             "$RUNNER_TEMP/pico-sdk"
           git -C "$RUNNER_TEMP/pico-sdk" submodule update --init --depth 1
+      - name: Install Python build dependency
+        run: python3 -m pip install pyelftools
       - name: Build RW-only firmware
         env:
           CMAKE_GENERATOR: Ninja
