@@ -1,0 +1,51 @@
+# usbliter8-a12x-t8027
+
+Experimental A12X/T8027 (iPad Pro 2018) port work based on
+[prdgmshift/usbliter8](https://github.com/prdgmshift/usbliter8).
+
+**Status: hardware-unverified.** The public usbliter8 project supports A12,
+A13, S4/S5. A12X/A12Z is described there as theoretically possible but not
+implemented. This repository only contains a T8027/T8027-specific experiment;
+it does not claim a working A12X jailbreak.
+
+## What is here
+
+- `usb_req_handler/`: T8027 handler target, including the 174-byte RW-only
+  variant (`CUSTOM_TEST` / `CUSTOM_READ` / `CUSTOM_WRITE`)
+- `build_t8027_rw.sh`: builds the RP2350 firmware with
+  `-DT8027_RW_ONLY=ON`
+- `tools/usbliter8rw.py`: small pyusb client for the RW-only handler
+- `firmware/usbliter8-t8027-rw-only.uf2`: 174B-handler build, 50,688 bytes
+- `docs/`: T8027 offsets, handler port notes, and virtual-DFU verification
+
+## Not included
+
+No Apple SecureROM dumps, IPSW extracts, iBSS/iBEC/kernelcache, SHSH2 blobs,
+ECID/serial numbers, or Apple signing material are included.
+
+## Build
+
+See `build_t8027_rw.sh`; it requires `PICO_SDK_PATH`, `PICO_BOARD=pico2`, and
+`arm-none-eabi-gcc`. The handler-only build scripts are under
+`usb_req_handler/`.
+
+## Verification boundary
+
+The included UF2 was built and run against a packet-level RP2350 virtual DFU
+model: 961 ACKs, `pwned=true`. That model does not emulate the T8027 target CPU,
+so `CUSTOM_TEST` / `CUSTOM_READ` / `CUSTOM_WRITE` have not executed on real
+hardware. Real PWND, DART bypass, and descriptor validation remain unverified.
+
+## Attribution and license
+
+This is a derivative of usbliter8 by Paradigm Shift:
+https://github.com/prdgmshift/usbliter8
+
+The upstream source shipped here has no LICENSE file. No new license is
+asserted by this repository; all upstream rights remain with their authors.
+Use only on devices you own and in compliance with applicable law.
+
+## Warning
+
+This is security research / boot-chain tooling. It can brick a device. No
+warranty. Do not use it on a device you cannot afford to lose.

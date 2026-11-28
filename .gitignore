@@ -1,0 +1,6 @@
+build/
+usb_req_handler/build/
+**/__pycache__/
+*.pyc
+*.o
+.DS_Store
