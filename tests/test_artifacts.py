@@ -33,6 +33,10 @@ class ArtifactTests(unittest.TestCase):
             "925bbc125e5b35c446628afa9249b759baa557aee9dc1667f89b81b1322db0df",
         )
 
+    def test_uf2_has_the_rp2350_family_id(self):
+        data = (ROOT / "firmware" / "usbliter8-t8027-rw-only.uf2").read_bytes()
+        self.assertEqual(artifacts.uf2_family_ids(data), {0xE48BFF59})
+
     def test_uf2_contains_the_rw_handler(self):
         rw = artifacts.parse_c_array(ROOT / "resources" / "handler_t8027_rw.h")
         uf2 = (ROOT / "firmware" / "usbliter8-t8027-rw-only.uf2").read_bytes()

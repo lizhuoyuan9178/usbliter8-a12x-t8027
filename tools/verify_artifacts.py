@@ -21,6 +21,7 @@ RW_HANDLER_SHA256 = "a1ecdebff8ca99137a49460deaf6ea894683864f00bae2772e693bf665c
 LEGACY_HANDLER_LEN = 116
 UF2_LEN = 50688
 UF2_SHA256 = "925bbc125e5b35c446628afa9249b759baa557aee9dc1667f89b81b1322db0df"
+UF2_FAMILY_ID = 0xE48BFF59
 T8027_HEAP_POINTER = 0x19C011728
 DESCRIPTOR_POINTER_OFFSETS = (0x18, 0x98, 0x118, 0x1D8)
 
@@ -79,6 +80,17 @@ def parse_uf2(data: bytes) -> tuple[bytes, int]:
     return bytes(payload), blocks
 
 
+def uf2_family_ids(data: bytes) -> set[int]:
+    """Return the family IDs stamped in UF2 blocks."""
+    families: set[int] = set()
+    for offset in range(0, len(data), UF2_BLOCK_SIZE):
+        block = data[offset:offset + UF2_BLOCK_SIZE]
+        flags = int.from_bytes(block[8:12], "little")
+        if flags & 0x2000:  # family ID present
+            families.add(int.from_bytes(block[28:32], "little"))
+    return families
+
+
 def check_artifacts() -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
@@ -109,6 +121,11 @@ def check_artifacts() -> tuple[list[str], list[str]]:
     else:
         if blocks != 99:
             errors.append(f"{uf2_path.name}: {blocks} blocks, expected 99")
+        families = uf2_family_ids(uf2)
+        if families != {UF2_FAMILY_ID}:
+            errors.append(
+                f"{uf2_path.name}: family IDs {families} != {{{UF2_FAMILY_ID:#x}}}"
+            )
         if rw not in image:
             errors.append(f"{uf2_path.name}: 174-byte RW handler is not embedded in the image")
         if len(image) < 25889 + len(rw):
