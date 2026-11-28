@@ -33,6 +33,12 @@ class ArtifactTests(unittest.TestCase):
             "925bbc125e5b35c446628afa9249b759baa557aee9dc1667f89b81b1322db0df",
         )
 
+    def test_elf_contains_the_rw_handler_once(self):
+        data = (ROOT / "firmware" / "usbliter8-rw-only.elf").read_bytes()
+        handler = artifacts.parse_c_array(ROOT / "resources" / "handler_t8027_rw.h")
+        self.assertEqual(data.find(handler), 25889)
+        self.assertEqual(data.count(handler), 1)
+
     def test_uf2_block_map_is_contiguous(self):
         data = (ROOT / "firmware" / "usbliter8-t8027-rw-only.uf2").read_bytes()
         addresses = artifacts.uf2_block_addresses(data)

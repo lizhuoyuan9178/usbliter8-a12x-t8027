@@ -27,6 +27,9 @@ UF2_FIRST_ADDR = 0x10000000
 UF2_LAST_ADDR = 0x1000B638
 UF2_BLOCK_PAYLOAD = 476
 RW_HANDLER_UF2_OFFSET = 21793
+RW_HANDLER_ELF_OFFSET = 25889
+ELF_LEN = 692332
+ELF_SHA256 = "f23db004178208e70456826a3a12ae679e1fe53b0bbeda3dd3beaed076d00c0b"
 T8027_HEAP_POINTER = 0x19C011728
 DESCRIPTOR_POINTER_OFFSETS = (0x18, 0x98, 0x118, 0x1D8)
 
@@ -120,6 +123,21 @@ def check_artifacts() -> tuple[list[str], list[str]]:
     if len(legacy) != LEGACY_HANDLER_LEN:
         errors.append(f"{legacy_path.name}: {len(legacy)} bytes, expected {LEGACY_HANDLER_LEN}")
 
+    elf_path = ROOT / "firmware" / "usbliter8-rw-only.elf"
+    elf = elf_path.read_bytes()
+    if len(elf) != ELF_LEN:
+        errors.append(f"{elf_path.name}: {len(elf)} bytes, expected {ELF_LEN}")
+    if sha256(elf) != ELF_SHA256:
+        errors.append(f"{elf_path.name}: sha256 {sha256(elf)} != {ELF_SHA256}")
+    elf_handler_offset = elf.find(rw)
+    if elf_handler_offset != RW_HANDLER_ELF_OFFSET:
+        errors.append(
+            f"{elf_path.name}: RW handler at offset {elf_handler_offset}, "
+            f"expected {RW_HANDLER_ELF_OFFSET}"
+        )
+    if elf.count(rw) != 1:
+        errors.append(f"{elf_path.name}: RW handler appears {elf.count(rw)} times, expected once")
+
     uf2_path = ROOT / "firmware" / "usbliter8-t8027-rw-only.uf2"
     uf2 = uf2_path.read_bytes()
     if len(uf2) != UF2_LEN:
@@ -209,6 +227,7 @@ def main(argv: list[str] | None = None) -> int:
     print("T8027 software artifact check")
     print(f"  repository: {ROOT}")
     print(f"  handler:    {RW_HANDLER_LEN} bytes, sha256 {RW_HANDLER_SHA256}")
+    print(f"  ELF:        {ELF_LEN} bytes, sha256 {ELF_SHA256}")
     print(f"  UF2:        {UF2_LEN} bytes, sha256 {UF2_SHA256}")
 
     for warning in warnings:

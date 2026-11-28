@@ -39,7 +39,7 @@ to be identical across toolchains; the UF2 is the canonical flashing artifact.
 
 The GitHub Actions `verify` workflow now passes both jobs on `ubuntu-22.04`:
 
-- `host-tests`: artifact check + 24 host tests
+- `host-tests`: artifact check + 28 host tests
 - `firmware-build`: Pico SDK 2.2.0 checkout, ARM GCC build, UF2 size/hash check
 
 The earlier `firmware-build` failure was `ModuleNotFoundError: No module named
@@ -50,6 +50,8 @@ ELF32/ELF64 parser and a regression test that regenerates the committed UF2.
 
 `python3 tools/verify_artifacts.py` confirms:
 
+- `firmware/usbliter8-rw-only.elf` matches its documented size/hash and contains
+  the 174-byte handler exactly once at ELF offset 25,889
 - `resources/handler_t8027_rw.h` is 174 bytes with SHA-256
   `a1ecdebff8ca99137a49460deaf6ea894683864f00bae2772e693bf665c571a9`
 - `resources/handler_t8027.h` is the 116-byte legacy handler
