@@ -5,7 +5,7 @@ Experimental A12X/T8027 (iPad Pro 2018) port work based on
 
 **Status: hardware-unverified.** The public usbliter8 project supports A12,
 A13, S4/S5. A12X/A12Z is described there as theoretically possible but not
-implemented. This repository only contains a T8027/T8027-specific experiment;
+implemented. This repository only contains a T8027/A12X-specific experiment;
 it does not claim a working A12X jailbreak.
 
 ## What is here
