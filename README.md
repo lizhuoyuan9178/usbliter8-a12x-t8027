@@ -59,6 +59,14 @@ When the iPad and RP2350 board are available, follow
 first PWND run, the RW smoke test, failure capture, and rollback. Do not
 start with write commands.
 
+## A12/A12X downgrade porting
+
+The A12 reference downgrade chain, the A12X/T8027 gap table, and the
+fail-closed port plan are documented in
+[`docs/SURREALRA1N_T8027_PORT_PLAN.md`](docs/SURREALRA1N_T8027_PORT_PLAN.md).
+It is an analysis and test plan, not a claim that iPadOS 17 is bootable on
+A12X today.
+
 ## Host compatibility
 
 This repository's host path has been exercised on macOS 13.7.8 (x86_64); it has
