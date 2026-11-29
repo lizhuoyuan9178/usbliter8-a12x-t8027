@@ -19,6 +19,10 @@ it does not claim a working A12X jailbreak.
 - `tools/usbliter8rw.py`: small pyusb client for the RW-only handler
 - `tools/handler_emulator.py`: host-side Unicorn harness that executes the
   committed 174-byte handler without hardware
+- `tools/ipsw_manifest.py`: stdlib-only BuildManifest reader with remote
+  ZIP64 byte-range extraction
+- `tools/t8027_port.py`: iPad8,x device table, target/base manifest resolver,
+  fail-closed plan validator, and dry-run/apply hybrid-IPSW builder
 - `firmware/usbliter8-t8027-rw-only.uf2`: 174B-handler build, 50,688 bytes
 - `docs/`: T8027 offsets, handler port notes, and virtual-DFU verification
 
@@ -42,11 +46,12 @@ python3 tools/verify_artifacts.py
 python3 -m unittest discover -s tests -v
 ```
 
-The suite has 28 tests and covers the client protocol, committed handler hashes,
+The suite has 41 tests and covers the client protocol, committed handler hashes,
 an AArch64 Unicorn emulation of the handler, a client-to-handler end-to-end path
-for `CUSTOM_TEST` / `CUSTOM_READ` / `CUSTOM_WRITE`, and regeneration of the
-committed UF2 from the committed ELF. The ELF-to-UF2 converter uses only the
-Python standard library.
+for `CUSTOM_TEST` / `CUSTOM_READ` / `CUSTOM_WRITE`, regeneration of the
+committed UF2 from the committed ELF, and the iPad8,x manifest/plan resolver,
+key checks, and a synthetic hybrid-IPSW builder. The ELF-to-UF2 converter uses
+only the Python standard library.
 A clean Ubuntu 22.04 rebuild with Pico SDK 2.2.0 and GCC 10.3.1 produces a
 byte-identical UF2 with SHA-256
 `925bbc125e5b35c446628afa9249b759baa557aee9dc1667f89b81b1322db0df`.
@@ -65,7 +70,9 @@ The A12 reference downgrade chain, the A12X/T8027 gap table, and the
 fail-closed port plan are documented in
 [`docs/SURREALRA1N_T8027_PORT_PLAN.md`](docs/SURREALRA1N_T8027_PORT_PLAN.md).
 It is an analysis and test plan, not a claim that iPadOS 17 is bootable on
-A12X today.
+A12X today. The offline Phase 0 resolver, validator and exact iPad8,5
+17.7-to-26.7.3 component map are in
+[`docs/PHASE0_TOOLING.md`](docs/PHASE0_TOOLING.md).
 
 ## Host compatibility
 

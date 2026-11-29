@@ -221,20 +221,26 @@ T8027 has no validated SEP story.
 
 ### Phase 0 - offline, no device writes (can do now)
 
-1. Add a `port/t8027` device table for `iPad8,1..8` with board IDs and
-   Wi-Fi/cellular flags. No component names hardcoded.
-2. Add a **BuildManifest resolver**: read target and latest IPSW
+Status: implemented for the offline scope; see `docs/PHASE0_TOOLING.md`.
+
+1. `[x]` Add a device table for `iPad8,1..8` with board IDs and
+   Wi-Fi/cellular flags (`tools/t8027_port.py`). No component names hardcoded
+   in the device table.
+2. `[x]` Add a **BuildManifest resolver**: read target and latest IPSW
    `BuildManifest.plist`, match the device identity, and emit a JSON map of
    iBSS, iBEC, DeviceTree, kernel, AOP, GFX, ANE, ISP, AVE, IOFW, MTFW,
-   rootfs, cryptex, ramdisk, SEP and baseband.
-3. Add a **fail-closed validator**: every required component/key must exist
-   before any IPSW is built. Missing `keys/iPad8,x.txt` or missing
-   `ibss-<version>` should abort with a clear message.
-4. Add a dry-run hybrid IPSW builder that only copies files and rewrites
+   rootfs, cryptex, ramdisk, SEP and baseband (`tools/ipsw_manifest.py` +
+   `tools/t8027_port.py`). The real iPad8,5 17.7 and 26.7.3 manifests
+   have been resolved successfully.
+3. `[x]` Add a **fail-closed validator**: every required component/key must
+   exist before any IPSW is built. Missing `keys/iPad8,x.txt` or missing
+   `ibss-<version>` aborts with a clear message when `--keys-dir` is supplied.
+4. `[x]` Add a dry-run hybrid IPSW builder that only copies files and rewrites
    `BuildManifest.plist`, then validates the ZIP and manifest without
-   restoring a device.
-5. Add tests for all 8 iPad8 variants, board IDs, identity indices, and
-   Wi-Fi/cellular flags.
+   restoring a device. `t8027_port.py hybrid` supports `--dry-run` and
+   byte-level substitution; it does not patch or sign anything.
+5. `[x]` Add tests for all 8 iPad8 variants, board IDs, identity indices,
+   Wi-Fi/cellular flags, board mismatch, missing components and keys.
 
 ### Phase 1 - hardware bring-up (needs a spare iPad8 and RP2350)
 
