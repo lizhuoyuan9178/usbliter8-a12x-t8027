@@ -15,9 +15,9 @@ The upstream script is explicitly experimental for iOS 17.
 - Surrealra1n does **not** jailbreak by itself. It performs a **tethered
   downgrade**. After the downgrade, a separate jailbreak (Dopamine/TrollStore)
   is installed.
-- Its A12 support covers `iPhone11,x`, `iPhone12,x` and `iPad11,x`
+- Its current A12 map covers `iPhone11,x`, `iPhone12,x` and `iPad11,1..4`
   (iPad mini 5 / iPad Air 3). It does **not** cover `iPad8,x` (iPad Pro 2018,
-  A12X/T8027).
+  A12X/T8027), and the iPad 8 (iPad11,6) is not in the current map either.
 - Even the A12 iOS 17 path is marked "really experimental": activation can fail
   and baseband can break. The jailbreak chain may be mature; the downgrade
   chain is not.
@@ -169,7 +169,7 @@ mature iOS 17 downgrade chain" is not.
 ## A12X / T8027: what is different
 
 `iPad8,x` is iPad Pro 2018 (A12X, T8027), not "iPad 8" (iPad11,6, A12).
-It is also not `iPad11,x` (iPad mini 5 / iPad Air 3).
+It is also not the supported `iPad11,1..4` (iPad mini 5 / iPad Air 3).
 
 ### Device identity
 
