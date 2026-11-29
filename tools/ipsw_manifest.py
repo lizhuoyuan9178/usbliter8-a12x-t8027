@@ -91,6 +91,16 @@ def read_local_manifest(path: Path) -> bytes:
 # Remote IPSW range reading
 # ---------------------------------------------------------------------------
 
+def read_local_entry(path: Path, entry_name: str) -> bytes:
+    try:
+        with zipfile.ZipFile(path) as zf:
+            return zf.read(entry_name)
+    except KeyError as exc:
+        raise ManifestError(f"{path}: entry not found: {entry_name}") from exc
+    except (OSError, zipfile.BadZipFile) as exc:
+        raise ManifestError(f"{path}: not a readable IPSW/ZIP: {exc}") from exc
+
+
 def _range_bytes(url: str, start: int, end: int, timeout: int = 60) -> bytes:
     if start < 0 or end < start:
         raise ValueError(f"invalid range {start}-{end}")
@@ -240,7 +250,7 @@ def _read_remote_entry(url: str, entry: ZipEntry) -> bytes:
     return raw
 
 
-def read_remote_manifest(url: str) -> bytes:
+def _remote_entries(url: str) -> list[ZipEntry]:
     total = _remote_size(url)
     # The ZIP end record and central directory are at the tail. 4 MiB is
     # enough for this IPSW family; retry with a larger tail if needed.
@@ -283,15 +293,19 @@ def read_remote_manifest(url: str) -> bytes:
         total_entries = total_entries2
 
     cd = _range_bytes(url, cd_offset, cd_offset + cd_size - 1)
-    entries = _parse_central_directory(cd, total_entries)
-    target = None
+    return _parse_central_directory(cd, total_entries)
+
+
+def read_remote_entry(url: str, entry_name: str) -> bytes:
+    entries = _remote_entries(url)
     for entry in entries:
-        if entry.name == "BuildManifest.plist":
-            target = entry
-            break
-    if target is None:
-        raise ManifestError(f"{url}: BuildManifest.plist not found")
-    return _read_remote_entry(url, target)
+        if entry.name == entry_name:
+            return _read_remote_entry(url, entry)
+    raise ManifestError(f"{url}: entry not found: {entry_name}")
+
+
+def read_remote_manifest(url: str) -> bytes:
+    return read_remote_entry(url, "BuildManifest.plist")
 
 
 # ---------------------------------------------------------------------------
@@ -420,6 +434,17 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_extract_entry(args: argparse.Namespace) -> int:
+    source = args.source
+    if source.startswith(("http://", "https://")):
+        payload = read_remote_entry(source, args.entry)
+    else:
+        payload = read_local_entry(Path(source), args.entry)
+    Path(args.output).write_bytes(payload)
+    print(f"wrote {args.output} ({len(payload)} bytes)")
+    return 0
+
+
 def _cmd_extract(args: argparse.Namespace) -> int:
     payload = read_manifest_bytes(args.source)
     Path(args.output).write_bytes(payload)
@@ -440,6 +465,12 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     extract.add_argument("--source", required=True, help="IPSW/ZIP path or URL")
     extract.add_argument("--output", required=True, help="destination .plist")
     extract.set_defaults(func=_cmd_extract)
+
+    extract_entry = sub.add_parser("extract-entry", help="write one IPSW member")
+    extract_entry.add_argument("--source", required=True)
+    extract_entry.add_argument("--entry", required=True, help="exact ZIP member path")
+    extract_entry.add_argument("--output", required=True)
+    extract_entry.set_defaults(func=_cmd_extract_entry)
 
     args = parser.parse_args(list(argv) if argv is not None else None)
     try:

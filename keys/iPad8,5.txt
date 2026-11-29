@@ -1,0 +1,9 @@
+# iPad8,5 17.7 iBSS key
+#
+# Source: The Apple Wiki, build 21H16 (iPadOS 17.7), iPad Pro 12.9-inch
+# (3rd generation) / iPad8,5:
+# https://www.theapplewiki.com/wiki/Keys:DawnSecurityCrystal_21H16_(iPad8,5)
+#
+# Format: IV (32 hex) followed by key (64 hex), matching the upstream
+# Surrealra1n keys/<identifier>.txt format.
+ibss-17.7: 6be5628f58e3f8373b642eab8f6f74642f99fe1012797ba2226fea969dbbcec8f55468b4da2b4d8c90dccaf4d22e8b26

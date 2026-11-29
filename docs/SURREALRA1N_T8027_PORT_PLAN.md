@@ -258,11 +258,13 @@ Status: implemented for the offline scope; see `docs/PHASE0_TOOLING.md`.
 
 ### Phase 2 - boot chain
 
-1. Add `keys/iPad8,x.txt` for the selected target version.
-2. Decrypt `iBSS.j317/j318/j320/j321.RELEASE.im4p`; verify the key and the
-   decrypted Mach-O/IM4P.
-3. Run `iBootPatch` and `iBootpatch2`; inspect the patch log and ensure all
-   offsets were found (fail closed if not).
+1. `[x]` Add `keys/iPad8,5.txt` for target 17.7. Other iPad8 variants remain
+   to be added when targeted.
+2. `[x]` Decrypt `iBSS.j320.RELEASE.im4p` for iPad8,5/17.7 and verify the
+   key by LZFSE decompression; the payload is 2,315,496 bytes. Other board
+   variants still need their own keys.
+3. `[ ]` Run `iBootPatch` and `iBoot64Patcher2`; inspect the patch log and
+   ensure all offsets were found (fail closed if not).
 4. Send `iBSS.patch` with `usbliter8ctl boot`; require `MODE: Recovery`.
 5. Generate `iBSS.boot`; test a tethered boot only after a successful restore.
 

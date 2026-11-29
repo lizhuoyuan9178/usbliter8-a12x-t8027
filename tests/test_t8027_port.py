@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
+import ibss_decrypt  # noqa: E402
 import ipsw_manifest  # noqa: E402
 import t8027_port  # noqa: E402
 
@@ -66,6 +67,13 @@ class ManifestTests(unittest.TestCase):
                 zf.writestr("BuildManifest.plist", payload)
             self.assertEqual(ipsw_manifest.read_local_manifest(path), payload)
 
+    def test_local_entry_reader(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fake.ipsw"
+            with zipfile.ZipFile(path, "w") as zf:
+                zf.writestr("hello.bin", b"hello")
+            self.assertEqual(ipsw_manifest.read_local_entry(path, "hello.bin"), b"hello")
+
     def test_identity_picks_erase_variant(self):
         erase = identity()
         upgrade = identity()
@@ -79,6 +87,13 @@ class ManifestTests(unittest.TestCase):
         found = ipsw_manifest.find_identity(data, "iPad8,5")
         self.assertEqual(found.variant, "Customer Erase Install (IPSW)")
         self.assertEqual(found.board_id, "0x08")
+
+
+class KeyFileTests(unittest.TestCase):
+    def test_ipad8_5_key_is_iv_plus_key(self):
+        iv, key = ibss_decrypt.read_ibss_key(ROOT / "keys/iPad8,5.txt", "17.7")
+        self.assertEqual(len(iv), 16)
+        self.assertEqual(len(key), 32)
 
 
 class DeviceTableTests(unittest.TestCase):
@@ -199,6 +214,12 @@ class PlanTests(unittest.TestCase):
                 "iPad8,5", self.target, self.base, keys_dir=Path(tmp)
             )
             self.assertEqual(plan["key"]["present"], True)
+
+    def test_repo_has_ipad8_5_17_7_key(self):
+        plan = t8027_port.build_plan(
+            "iPad8,5", self.target, self.base, keys_dir=ROOT / "keys"
+        )
+        self.assertEqual(plan["key"]["present"], True)
 
     def test_missing_key_fails_without_override(self):
         with tempfile.TemporaryDirectory() as tmp:

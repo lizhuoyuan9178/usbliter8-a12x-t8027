@@ -77,13 +77,11 @@ cryptex and ramdisk, e.g. `141-96216-017.dmg.aea`,
 python3 tools/t8027_port.py devices
 
 # Resolve the real target + base manifests. No full IPSW is downloaded.
-# --allow-missing-keys is for offline planning only; it refuses to pretend
-# that Phase 2 keys exist.
 python3 tools/t8027_port.py resolve \
   --product iPad8,5 \
   --target 'https://updates.cdn-apple.com/2024FallFCS/fullrestores/062-79132/085EBCE2-A518-4CF1-A7D1-2B4A5BAD8E80/iPad_Pro_A12X_A12Z_17.7_21H16_Restore.ipsw' \
   --base 'https://updates.cdn-apple.com/2026FallFCS/27690fbe-2dd2-460f-a083-7c910d6e6360/iPad_Pro_A12X_26.7.3_23H131_Restore.ipsw' \
-  --allow-missing-keys \
+  --keys-dir keys \
   --out /tmp/ipad8_5_17.7_to_26.7.3.plan.json
 
 # Validate the plan. Without local IPSWs this checks internal consistency.
@@ -96,6 +94,47 @@ python3 tools/t8027_port.py validate \
   --target-ipsw /path/to/iPad_Pro_A12X_A12Z_17.7_21H16_Restore.ipsw \
   --base-ipsw /path/to/iPad_Pro_A12X_26.7.3_23H131_Restore.ipsw
 ```
+
+## iBSS key verification
+
+`keys/iPad8,5.txt` contains the public Apple Wiki iBSS key for build 21H16
+(iPadOS 17.7), line format `<32-hex IV><64-hex key>`:
+
+```
+ibss-17.7: 6be5...e8b26
+```
+
+The target iBSS was extracted from the 17.7 IPSW by range request
+(`Firmware/dfu/iBSS.j320.RELEASE.im4p`, 1,535,370 bytes):
+
+```sh
+python3 tools/ipsw_manifest.py extract-entry \
+  --source 'https://updates.cdn-apple.com/2024FallFCS/fullrestores/062-79132/085EBCE2-A518-4CF1-A7D1-2B4A5BAD8E80/iPad_Pro_A12X_A12Z_17.7_21H16_Restore.ipsw' \
+  --entry 'Firmware/dfu/iBSS.j320.RELEASE.im4p' \
+  --output /tmp/iBSS.j320.17.7.im4p
+```
+
+Then it was decrypted with `pyimg4` and decompressed from LZFSE:
+
+- decrypted payload: 2,315,496 bytes
+- head: `0000009000000091c1170058a9eb0094`
+- SHA-256: `a853cde8a90a4db781ed5e83532412b846042ccaf1888714f4f23a3073a05858`
+
+This verifies that the key is the correct 17.7 production iBSS key. It does
+**not** mean the iBSS was patched or boot-tested. The optional helper is:
+
+```sh
+python3 -m venv /tmp/pyimg4-venv
+/tmp/pyimg4-venv/bin/pip install pyimg4
+/tmp/pyimg4-venv/bin/python tools/ibss_decrypt.py \
+  --im4p /tmp/iBSS.j320.17.7.im4p \
+  --key-file keys/iPad8,5.txt \
+  --version 17.7 \
+  --output /tmp/iBSS.j320.17.7.macho
+```
+
+The helper is not part of the stdlib-only CI suite; `tools/ipsw_manifest.py`
+and `tools/t8027_port.py` are.
 
 The hybrid builder is a byte-level substitution, not a patcher or signer:
 
@@ -132,8 +171,9 @@ the copy set is explicit and that missing data fails before a device is touched.
 
 ## Known blockers after Phase 0
 
-1. **No iPad8,5 iBSS 17.7 key in this repository.** Phase 2 cannot start
-   until the key is verified against a decrypted iBSS.
+1. **iBSS key is verified, but patching is not.** The 17.7 key decrypts and
+   decompresses a valid iBSS payload; `iBootPatch` / `iBoot64Patcher2` have not
+   been run, and nothing has been sent to a T8027.
 2. **SEP mismatch is unresolved.** The current plan keeps the latest 26.7.3
    SEP while restoring a 17.7 rootfs. `--latest-sep` compatibility has to be
    tested; a SEP boot loop is a likely failure.
@@ -154,4 +194,4 @@ iPad8,5 selection, Erase-vs-Upgrade identity selection, local zip manifest
 reading, board/chip/target mismatch rejection, missing-component rejection,
 key lookup, and plan validation.
 
-Current suite: `python3 -m unittest discover -s tests -v` -> 41 tests passing.
+Current suite: `python3 -m unittest discover -s tests -v` -> 44 tests passing.
