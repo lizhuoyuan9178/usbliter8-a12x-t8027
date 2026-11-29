@@ -349,7 +349,7 @@ def build_plan(
             source_path=target_identity.paths["iBSS"],
             destination_path=base_identity.paths["iBEC"],
             transform="generate-patched-ibec",
-            note="patched target iBSS is written into the base iBEC slot",
+            note="patched target iBSS is wrapped as IM4P and written into the base iBEC slot",
         )
     )
 
@@ -483,10 +483,11 @@ def validate_plan(
         if destination and base_names is not None and destination not in base_names:
             missing.append(f"base-destination:{destination}")
 
-    if boot_dir and (boot_dir / "iBSS.patch").is_file():
-        pass
-    elif boot_dir:
-        missing.append(f"boot-dir:{boot_dir / 'iBSS.patch'}")
+    if boot_dir:
+        if not (boot_dir / "iBSS.patch").is_file():
+            missing.append(f"boot-dir:{boot_dir / 'iBSS.patch'}")
+        if not any((boot_dir / name).is_file() for name in ("iBEC.im4p", "iBEC")):
+            missing.append(f"boot-dir:{boot_dir / 'iBEC.im4p'}")
 
     return {
         "ok": not missing,
@@ -518,7 +519,10 @@ def _replacement_map(
         elif source == "generated":
             generated = ibec
             if generated is None and boot_dir is not None:
-                generated = Path(boot_dir) / "iBSS.patch"
+                for candidate in ("iBEC.im4p", "iBEC"):
+                    if (Path(boot_dir) / candidate).is_file():
+                        generated = Path(boot_dir) / candidate
+                        break
             if generated is None or not Path(generated).is_file():
                 if require_generated:
                     raise ManifestError(

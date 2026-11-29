@@ -25,6 +25,8 @@ it does not claim a working A12X jailbreak.
   fail-closed plan validator, and dry-run/apply hybrid-IPSW builder
 - `tools/ibss_decrypt.py`: optional pyimg4-based target iBSS decrypt/decompress
   helper for Phase 2 key verification
+- `tools/build_ibss_payload.sh`: reproducible external-tool chain for
+  `iBSS.raw` -> `iBSS.patch` -> `iBSS.boot` -> `iBEC.im4p`
 - `firmware/usbliter8-t8027-rw-only.uf2`: 174B-handler build, 50,688 bytes
 - `docs/`: T8027 offsets, handler port notes, and virtual-DFU verification
 
@@ -48,7 +50,7 @@ python3 tools/verify_artifacts.py
 python3 -m unittest discover -s tests -v
 ```
 
-The suite has 44 tests and covers the client protocol, committed handler hashes,
+The suite has 45 tests and covers the client protocol, committed handler hashes,
 an AArch64 Unicorn emulation of the handler, a client-to-handler end-to-end path
 for `CUSTOM_TEST` / `CUSTOM_READ` / `CUSTOM_WRITE`, regeneration of the
 committed UF2 from the committed ELF, the iPad8,x manifest/plan resolver, key
@@ -74,7 +76,9 @@ fail-closed port plan are documented in
 It is an analysis and test plan, not a claim that iPadOS 17 is bootable on
 A12X today. The offline Phase 0 resolver, validator and exact iPad8,5
 17.7-to-26.7.3 component map are in
-[`docs/PHASE0_TOOLING.md`](docs/PHASE0_TOOLING.md).
+[`docs/PHASE0_TOOLING.md`](docs/PHASE0_TOOLING.md). The offline iOS 17
+iBoot patch result is documented in
+[`docs/PHASE2_IBOOT_PATCH.md`](docs/PHASE2_IBOOT_PATCH.md).
 
 ## Host compatibility
 

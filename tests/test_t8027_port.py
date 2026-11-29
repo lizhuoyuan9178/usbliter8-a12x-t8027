@@ -228,6 +228,23 @@ class PlanTests(unittest.TestCase):
                     "iPad8,5", self.target, self.base, keys_dir=Path(tmp)
                 )
 
+    def test_validate_boot_dir_needs_ibec_and_ibss_patch(self):
+        plan = t8027_port.build_plan(
+            "iPad8,5", self.target, self.base, allow_missing_keys=True
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            result = t8027_port.validate_plan(plan, boot_dir=tmp)
+            self.assertFalse(result["ok"])
+            self.assertIn("iBSS.patch", " ".join(result["missing"]))
+            (tmp / "iBSS.patch").write_bytes(b"patch")
+            result = t8027_port.validate_plan(plan, boot_dir=tmp)
+            self.assertFalse(result["ok"])
+            self.assertIn("iBEC.im4p", " ".join(result["missing"]))
+            (tmp / "iBEC.im4p").write_bytes(b"ibec")
+            result = t8027_port.validate_plan(plan, boot_dir=tmp)
+            self.assertTrue(result["ok"])
+
     def test_validate_plan_without_zips(self):
         plan = t8027_port.build_plan(
             "iPad8,5", self.target, self.base, allow_missing_keys=True

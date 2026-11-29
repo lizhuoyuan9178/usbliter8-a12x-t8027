@@ -171,9 +171,10 @@ the copy set is explicit and that missing data fails before a device is touched.
 
 ## Known blockers after Phase 0
 
-1. **iBSS key is verified, but patching is not.** The 17.7 key decrypts and
-   decompresses a valid iBSS payload; `iBootPatch` / `iBoot64Patcher2` have not
-   been run, and nothing has been sent to a T8027.
+1. **Patching is now done offline.** The 17.7 key decrypts, an iOS 17-aware
+   patcher produced `iBSS.patch`/`iBSS.boot`/`iBEC.im4p`; see
+   `docs/PHASE2_IBOOT_PATCH.md`. Nothing has been sent to a T8027, so Recovery
+   is still unverified.
 2. **SEP mismatch is unresolved.** The current plan keeps the latest 26.7.3
    SEP while restoring a 17.7 rootfs. `--latest-sep` compatibility has to be
    tested; a SEP boot loop is a likely failure.
@@ -194,4 +195,4 @@ iPad8,5 selection, Erase-vs-Upgrade identity selection, local zip manifest
 reading, board/chip/target mismatch rejection, missing-component rejection,
 key lookup, and plan validation.
 
-Current suite: `python3 -m unittest discover -s tests -v` -> 44 tests passing.
+Current suite: `python3 -m unittest discover -s tests -v` -> 45 tests passing.

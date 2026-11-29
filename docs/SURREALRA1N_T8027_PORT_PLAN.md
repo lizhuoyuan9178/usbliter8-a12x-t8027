@@ -263,8 +263,9 @@ Status: implemented for the offline scope; see `docs/PHASE0_TOOLING.md`.
 2. `[x]` Decrypt `iBSS.j320.RELEASE.im4p` for iPad8,5/17.7 and verify the
    key by LZFSE decompression; the payload is 2,315,496 bytes. Other board
    variants still need their own keys.
-3. `[ ]` Run `iBootPatch` and `iBoot64Patcher2`; inspect the patch log and
-   ensure all offsets were found (fail closed if not).
+3. `[x]` Run the iOS 17-aware `iBoot64Patcher_cryptic` and `iBootpatch2`;
+   both found the expected offsets and produced `iBSS.patch`, `iBSS.boot` and
+   `iBEC.im4p`. See `docs/PHASE2_IBOOT_PATCH.md`. No device test yet.
 4. Send `iBSS.patch` with `usbliter8ctl boot`; require `MODE: Recovery`.
 5. Generate `iBSS.boot`; test a tethered boot only after a successful restore.
 
