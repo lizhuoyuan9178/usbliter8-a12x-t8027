@@ -13,7 +13,10 @@ stays from the base, and what must be generated locally.
 from __future__ import annotations
 
 import argparse
+import copy
+import hashlib
 import json
+import plistlib
 import re
 import shutil
 import sys
@@ -205,6 +208,7 @@ class PlanEntry:
     destination_path: Optional[str]
     transform: str
     note: str
+    target_path: Optional[str] = None
 
 
 def version_tuple(value: str) -> tuple[int, ...]:
@@ -340,6 +344,7 @@ def build_plan(
             destination_path=None,
             transform="decrypt-patch-external-boot",
             note="decrypt with ibss key, patch, then use iBSS.patch / iBSS.boot",
+            target_path=target_identity.paths["iBSS"],
         )
     )
     entries.append(
@@ -350,6 +355,7 @@ def build_plan(
             destination_path=base_identity.paths["iBEC"],
             transform="generate-patched-ibec",
             note="patched target iBSS is wrapped as IM4P and written into the base iBEC slot",
+            target_path=target_identity.paths["iBEC"],
         )
     )
 
@@ -362,6 +368,7 @@ def build_plan(
                 destination_path=base_identity.paths[key],
                 transform=TRANSFORMS.get(key, "copy"),
                 note="replace base file with target-version file",
+                target_path=target_identity.paths[key],
             )
         )
 
@@ -459,6 +466,7 @@ def validate_plan(
     target_ipsw: Optional[Path] = None,
     base_ipsw: Optional[Path] = None,
     boot_dir: Optional[Path] = None,
+    require_base_destinations: bool = True,
 ) -> Dict[str, Any]:
     if plan.get("schema") != "t8027-port-plan/v1":
         raise ManifestError("unsupported plan schema")
@@ -474,14 +482,22 @@ def validate_plan(
         source = entry.get("source")
         source_path = entry.get("source_path")
         destination = entry.get("destination_path")
+        target_path = entry.get("target_path")
         if source not in {"target", "base", "generated"}:
             raise ManifestError(f"bad source {source!r} for {entry.get('key')}")
         if source == "target" and target_names is not None and source_path not in target_names:
             missing.append(f"target:{source_path}")
         if source == "base" and base_names is not None and source_path not in base_names:
             missing.append(f"base:{source_path}")
-        if destination and base_names is not None and destination not in base_names:
+        if require_base_destinations and destination and base_names is not None and destination not in base_names:
             missing.append(f"base-destination:{destination}")
+        if (
+            not require_base_destinations
+            and source == "target"
+            and target_names is not None
+            and target_path not in target_names
+        ):
+            missing.append(f"target-destination:{target_path}")
 
     if boot_dir:
         if not (boot_dir / "iBSS.patch").is_file():
@@ -495,6 +511,7 @@ def validate_plan(
         "target_zip_checked": bool(target_ipsw),
         "base_zip_checked": bool(base_ipsw),
         "boot_dir_checked": bool(boot_dir),
+        "target_destinations_checked": not require_base_destinations,
     }
 
 
@@ -503,18 +520,25 @@ def _replacement_map(
     boot_dir: Optional[Path],
     ibec: Optional[Path],
     require_generated: bool,
+    use_target_paths: bool = False,
 ) -> Dict[str, Dict[str, Any]]:
     replacements: Dict[str, Dict[str, Any]] = {}
     for entry in plan.get("entries", []):
-        destination = entry.get("destination_path")
-        if not destination:
+        base_destination = entry.get("destination_path")
+        if not base_destination:
             continue
         source = entry.get("source")
+        destination = base_destination
+        if use_target_paths and source == "target":
+            destination = entry.get("target_path") or entry["source_path"]
+        elif use_target_paths and source == "generated":
+            destination = entry.get("target_path") or base_destination
         if source == "target":
             replacements[destination] = {
                 "source": "target",
                 "source_path": entry["source_path"],
                 "transform": entry["transform"],
+                "base_destination": base_destination,
             }
         elif source == "generated":
             generated = ibec
@@ -532,14 +556,104 @@ def _replacement_map(
                     "source": "generated",
                     "source_path": str(generated) if generated else None,
                     "transform": entry["transform"],
+                    "base_destination": base_destination,
                 }
             else:
                 replacements[destination] = {
                     "source": "generated",
                     "source_path": str(generated),
                     "transform": entry["transform"],
+                    "base_destination": base_destination,
                 }
     return replacements
+
+
+def _manifest_identity_index(
+    manifest: Dict[str, Any],
+    product: str,
+    template: Optional[Dict[str, Any]] = None,
+) -> int:
+    identities = manifest.get("BuildIdentities")
+    if not isinstance(identities, list):
+        raise ManifestError("manifest has no BuildIdentities")
+    candidates = []
+    for index, ident in enumerate(identities):
+        if ident.get("Ap,ProductType") == product:
+            candidates.append(index)
+    if len(candidates) == 1:
+        return candidates[0]
+    if template:
+        wanted = (
+            str(template.get("ApBoardID") or template.get("board_id", "")).upper(),
+            str(template.get("ApChipID") or template.get("chip_id", "")).upper(),
+            str(template.get("Ap,Target") or template.get("target", "")).upper(),
+            str(template.get("Ap,TargetType") or template.get("target_type", "")).lower(),
+        )
+        wanted_variant = template.get("variant")
+        if not wanted_variant:
+            wanted_variant = template.get("Info", {}).get("Variant")
+        for index, ident in enumerate(identities):
+            actual = (
+                str(ident.get("ApBoardID", "")).upper(),
+                str(ident.get("ApChipID", "")).upper(),
+                str(ident.get("Ap,Target", "")).upper(),
+                str(ident.get("Ap,TargetType", "")).lower(),
+            )
+            if actual != wanted:
+                continue
+            if wanted_variant and ident.get("Info", {}).get("Variant") != wanted_variant:
+                continue
+            return index
+    raise ManifestError(f"cannot identify {product} identity in manifest")
+
+
+def _rewrite_manifest(
+    base_manifest: Dict[str, Any],
+    target_manifest: Dict[str, Any],
+    plan: Dict[str, Any],
+    generated_ibec: Optional[Path],
+) -> bytes:
+    """Update the selected base identity to target component entries.
+
+    Only entries that are actually replaced are changed. The base-targeted
+    files for other identities remain in the ZIP, so a single-device custom
+    IPSW does not invalidate the other manifest identities.
+    """
+    product = plan["product"]
+    target_identity = target_manifest["BuildIdentities"][
+        _manifest_identity_index(target_manifest, product, plan["target"]["identity"])
+    ]
+    base_index = _manifest_identity_index(
+        base_manifest, product, plan["base"]["identity"]
+    )
+    base_identity = base_manifest["BuildIdentities"][base_index]
+    target_entries = target_identity.get("Manifest", {})
+    base_entries = base_identity.setdefault("Manifest", {})
+
+    for entry in plan.get("entries", []):
+        if entry.get("source") not in {"target", "generated"}:
+            continue
+        key = entry.get("key")
+        if key == "iBSS":
+            # The base iBSS file stays in the IPSW; the custom iBSS is sent
+            # externally over USB and is not this manifest entry.
+            continue
+        if key not in target_entries:
+            raise ManifestError(f"target manifest missing {key}")
+        target_entry = target_entries[key]
+        if entry["source"] == "generated":
+            if key != "iBEC":
+                raise ManifestError(f"generated entry {key} is not supported")
+            if generated_ibec is None or not generated_ibec.is_file():
+                raise ManifestError("generated iBEC missing for manifest rewrite")
+            digest = hashlib.sha384(generated_ibec.read_bytes()).digest()
+            copied = copy.deepcopy(target_entry)
+            copied["Digest"] = digest
+            base_entries[key] = copied
+        else:
+            base_entries[key] = copy.deepcopy(target_entry)
+
+    return plistlib.dumps(base_manifest, fmt=plistlib.FMT_XML, sort_keys=False)
 
 
 def build_hybrid_ipsw(
@@ -551,24 +665,31 @@ def build_hybrid_ipsw(
     ibec: Optional[Path] = None,
     apply: bool = False,
     force: bool = False,
+    rewrite_manifest: bool = False,
 ) -> Dict[str, Any]:
     """Create (or dry-run) a base IPSW with target components substituted.
 
-    This is intentionally a byte-level substitution: it does not patch
-    kernels, decrypt rootfs, sign anything, or rewrite digests. It is the
-    mechanical half of a hybrid IPSW and must be followed by the patch steps.
+    Without rewrite_manifest this is a byte-level substitution. With it, the
+    selected base identity is updated to the target component entries and the
+    generated iBEC digest is recomputed; files are written at the target paths
+    so the base ``.aea`` names never hold a raw target DMG.
     """
     result = validate_plan(
         plan,
         target_ipsw=target_ipsw,
         base_ipsw=base_ipsw,
         boot_dir=boot_dir,
+        require_base_destinations=not rewrite_manifest,
     )
     if not result["ok"]:
         raise ManifestError(f"plan validation failed: {result['missing']}")
 
     replacements = _replacement_map(
-        plan, boot_dir=boot_dir, ibec=ibec, require_generated=apply
+        plan,
+        boot_dir=boot_dir,
+        ibec=ibec,
+        require_generated=apply,
+        use_target_paths=rewrite_manifest,
     )
     out_path = Path(out_ipsw)
     if out_path.exists() and not force:
@@ -577,9 +698,10 @@ def build_hybrid_ipsw(
     operations: list[Dict[str, Any]] = []
     with zipfile.ZipFile(base_ipsw) as base_zip:
         base_names = set(base_zip.namelist())
-        for destination in replacements:
-            if destination not in base_names:
-                raise ManifestError(f"destination missing from base IPSW: {destination}")
+        if not rewrite_manifest:
+            for destination in replacements:
+                if destination not in base_names:
+                    raise ManifestError(f"destination missing from base IPSW: {destination}")
         if not apply:
             for destination, replacement in replacements.items():
                 operations.append({"destination": destination, **replacement})
@@ -588,13 +710,37 @@ def build_hybrid_ipsw(
                 "output": str(out_path),
                 "replacements": operations,
                 "base_entries": len(base_names),
+                "rewrite_manifest": bool(rewrite_manifest),
+                "manifest_rewritten": bool(rewrite_manifest),
             }
+
+        target_manifest = base_manifest = None
+        manifest_bytes = None
+        generated_ibec = None
+        if rewrite_manifest:
+            with zipfile.ZipFile(target_ipsw) as target_zip:
+                target_manifest = plistlib.loads(
+                    target_zip.read("BuildManifest.plist")
+                )
+            base_manifest = plistlib.loads(base_zip.read("BuildManifest.plist"))
+            for entry in plan.get("entries", []):
+                if entry.get("key") == "iBEC" and entry.get("source") == "generated":
+                    dest = entry.get("target_path") or entry["destination_path"]
+                    replacement = replacements.get(dest)
+                    if replacement and replacement.get("source_path"):
+                        generated_ibec = Path(replacement["source_path"])
+                    break
+            manifest_bytes = _rewrite_manifest(
+                base_manifest, target_manifest, plan, generated_ibec
+            )
 
         # Write to a sibling temporary file, then atomically move it into place.
         temp_path = out_path.with_name(out_path.name + ".tmp")
         if temp_path.exists():
             temp_path.unlink()
-        with zipfile.ZipFile(temp_path, "w", allowZip64=True) as out_zip,                 zipfile.ZipFile(target_ipsw) as target_zip:
+        written: set[str] = set()
+        with zipfile.ZipFile(temp_path, "w", allowZip64=True) as out_zip, \
+                zipfile.ZipFile(target_ipsw) as target_zip:
             target_names = set(target_zip.namelist())
             for destination, replacement in replacements.items():
                 if replacement["source"] == "target":
@@ -606,6 +752,13 @@ def build_hybrid_ipsw(
                 if info.is_dir():
                     continue
                 destination = info.filename
+                if destination == "BuildManifest.plist" and manifest_bytes is not None:
+                    out_info = zipfile.ZipInfo(destination, info.date_time)
+                    out_info.compress_type = zipfile.ZIP_STORED
+                    out_info.external_attr = info.external_attr
+                    out_zip.writestr(out_info, manifest_bytes)
+                    written.add(destination)
+                    continue
                 replacement = replacements.get(destination)
                 if replacement is None:
                     out_info = zipfile.ZipInfo(destination, info.date_time)
@@ -614,25 +767,50 @@ def build_hybrid_ipsw(
                     with base_zip.open(info, "r") as src, \
                             out_zip.open(out_info, "w") as dst:
                         shutil.copyfileobj(src, dst, length=1024 * 1024)
+                    written.add(destination)
                     operations.append({"destination": destination, "source": "base"})
                     continue
 
+                out_info = zipfile.ZipInfo(destination, info.date_time)
+                out_info.compress_type = zipfile.ZIP_STORED
+                out_info.external_attr = info.external_attr
                 if replacement["source"] == "target":
-                    with target_zip.open(replacement["source_path"], "r") as src:
-                        out_info = zipfile.ZipInfo(destination, info.date_time)
-                        out_info.compress_type = zipfile.ZIP_STORED
-                        out_info.external_attr = info.external_attr
-                        with out_zip.open(out_info, "w") as dst:
-                            shutil.copyfileobj(src, dst, length=1024 * 1024)
+                    with target_zip.open(replacement["source_path"], "r") as src, \
+                            out_zip.open(out_info, "w") as dst:
+                        shutil.copyfileobj(src, dst, length=1024 * 1024)
                 else:
                     source_file = Path(replacement["source_path"])
                     if not source_file.is_file():
                         raise ManifestError(f"generated iBEC missing: {source_file}")
-                    out_info = zipfile.ZipInfo(destination, info.date_time)
-                    out_info.compress_type = zipfile.ZIP_STORED
-                    out_info.external_attr = info.external_attr
-                    with source_file.open("rb") as src, out_zip.open(out_info, "w") as dst:
+                    with source_file.open("rb") as src, \
+                            out_zip.open(out_info, "w") as dst:
                         shutil.copyfileobj(src, dst, length=1024 * 1024)
+                written.add(destination)
+                operations.append({"destination": destination, **replacement})
+
+            # Rewrite mode uses the target path names. Add any that the base
+            # ZIP did not already contain; base names remain for other identities.
+            for destination, replacement in replacements.items():
+                if destination in written:
+                    continue
+                out_info = zipfile.ZipInfo(destination, (1980, 1, 1, 0, 0, 0))
+                out_info.compress_type = zipfile.ZIP_STORED
+                if replacement["source"] == "target":
+                    if replacement["source_path"] not in target_names:
+                        raise ManifestError(
+                            f"target source missing: {replacement['source_path']}"
+                        )
+                    with target_zip.open(replacement["source_path"], "r") as src, \
+                            out_zip.open(out_info, "w") as dst:
+                        shutil.copyfileobj(src, dst, length=1024 * 1024)
+                else:
+                    source_file = Path(replacement["source_path"])
+                    if not source_file.is_file():
+                        raise ManifestError(f"generated iBEC missing: {source_file}")
+                    with source_file.open("rb") as src, \
+                            out_zip.open(out_info, "w") as dst:
+                        shutil.copyfileobj(src, dst, length=1024 * 1024)
+                written.add(destination)
                 operations.append({"destination": destination, **replacement})
 
         temp_path.replace(out_path)
@@ -642,8 +820,9 @@ def build_hybrid_ipsw(
         "output": str(out_path),
         "replacements": operations,
         "base_entries": len(base_names),
+        "rewrite_manifest": bool(rewrite_manifest),
+        "manifest_rewritten": bool(rewrite_manifest),
     }
-
 
 def _load_json(path: Path) -> Dict[str, Any]:
     try:
@@ -687,6 +866,7 @@ def _cmd_hybrid(args: argparse.Namespace) -> int:
         ibec=Path(args.ibec) if args.ibec else None,
         apply=not args.dry_run,
         force=args.force,
+        rewrite_manifest=args.rewrite_manifest,
     )
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0
@@ -735,6 +915,7 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     hybrid.add_argument("--out", required=True)
     hybrid.add_argument("--boot-dir", help="directory with generated iBSS.patch")
     hybrid.add_argument("--ibec", help="explicit patched iBEC/iBSS.patch path")
+    hybrid.add_argument("--rewrite-manifest", action="store_true", help="rewrite selected base identity to target paths/digests")
     hybrid.add_argument("--dry-run", action="store_true", help="print copy operations only")
     hybrid.add_argument("--force", action="store_true")
     hybrid.set_defaults(func=_cmd_hybrid)

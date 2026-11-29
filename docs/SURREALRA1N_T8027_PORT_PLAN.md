@@ -238,7 +238,8 @@ Status: implemented for the offline scope; see `docs/PHASE0_TOOLING.md`.
 4. `[x]` Add a dry-run hybrid IPSW builder that only copies files and rewrites
    `BuildManifest.plist`, then validates the ZIP and manifest without
    restoring a device. `t8027_port.py hybrid` supports `--dry-run` and
-   byte-level substitution; it does not patch or sign anything.
+   byte-level substitution; `--rewrite-manifest` additionally updates the
+   selected identity's target paths/digests. It does not patch or sign anything.
 5. `[x]` Add tests for all 8 iPad8 variants, board IDs, identity indices,
    Wi-Fi/cellular flags, board mismatch, missing components and keys.
 
@@ -271,7 +272,8 @@ Status: implemented for the offline scope; see `docs/PHASE0_TOOLING.md`.
 
 ### Phase 3 - hybrid restore
 
-1. Build the iPadOS 17 custom IPSW from target + latest 26.x base.
+1. Build the iPadOS 17 custom IPSW from target + latest 26.x base with
+   `hybrid --rewrite-manifest`; see `docs/PHASE3_HYBRID_MANIFEST.md`.
 2. Validate every BuildManifest path; validate rootfs/cryptex/ramdisk
    trustcaches.
 3. Try `idevicerestore -ey` on a spare iPad8; collect the first failing

@@ -113,7 +113,7 @@ class DeviceTableTests(unittest.TestCase):
         self.assertEqual(len(ids), 8)
 
 
-def make_zips(tmp: Path, plan):
+def make_zips(tmp: Path, plan, base_manifest=None, target_manifest=None):
     target = tmp / "target.ipsw"
     base = tmp / "base.ipsw"
     target_paths = {e["source_path"] for e in plan["entries"] if e["source"] == "target"}
@@ -124,9 +124,15 @@ def make_zips(tmp: Path, plan):
     with zipfile.ZipFile(target, "w") as zf:
         for i, path in enumerate(sorted(target_paths)):
             zf.writestr(path, f"TARGET-{i}-{path}".encode())
+        if target_manifest is not None:
+            zf.writestr("BuildManifest.plist", plistlib.dumps(target_manifest))
     with zipfile.ZipFile(base, "w") as zf:
         for i, path in enumerate(sorted(base_paths)):
+            if path == "BuildManifest.plist" and base_manifest is not None:
+                continue
             zf.writestr(path, f"BASE-{i}-{path}".encode())
+        if base_manifest is not None:
+            zf.writestr("BuildManifest.plist", plistlib.dumps(base_manifest))
     return target, base
 
 
@@ -149,6 +155,61 @@ class HybridBuilderTests(unittest.TestCase):
             self.assertFalse(result["written"])
             self.assertFalse(out.exists())
             self.assertTrue(result["replacements"])
+
+    def test_rewrite_manifest_uses_target_paths_and_generated_ibec_digest(self):
+        target_identity = identity()
+        base_identity = identity()
+        target_identity["Manifest"]["OS"] = {
+            "Info": {"Path": "044-18018-018.dmg", "HashMethod": "sha2-384"},
+            "Digest": b"target-os-digest",
+        }
+        base_identity["Manifest"]["OS"] = {
+            "Info": {"Path": "141-96216-017.dmg.aea", "HashMethod": "sha2-384"},
+            "Digest": b"base-os-digest",
+        }
+        target_identity["Manifest"]["iBEC"]["Digest"] = b"target-ibec-digest"
+        base_identity["Manifest"]["iBEC"]["Digest"] = b"base-ibec-digest"
+        target_identity["Manifest"]["iBSS"]["Digest"] = b"target-ibss-digest"
+        base_identity["Manifest"]["iBSS"]["Digest"] = b"base-ibss-digest"
+        target = manifest("17.7", "21H16", target_identity)
+        base = manifest("26.7.3", "23H131", base_identity)
+        plan = t8027_port.build_plan(
+            "iPad8,5", target, base, allow_missing_keys=True
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            target_zip, base_zip = make_zips(
+                tmp, plan, base_manifest=base, target_manifest=target
+            )
+            ibec = tmp / "iBEC.im4p"
+            ibec.write_bytes(b"GENERATED-IBEC")
+            out = tmp / "hybrid.ipsw"
+            result = t8027_port.build_hybrid_ipsw(
+                plan, target_zip, base_zip, out,
+                ibec=ibec, apply=True, rewrite_manifest=True,
+            )
+            self.assertTrue(result["manifest_rewritten"])
+            with zipfile.ZipFile(out) as zf:
+                names = set(zf.namelist())
+                self.assertIn("044-18018-018.dmg", names)
+                self.assertIn("141-96216-017.dmg.aea", names)
+                self.assertTrue(
+                    zf.read("044-18018-018.dmg").startswith(b"TARGET-")
+                )
+                self.assertTrue(
+                    zf.read("141-96216-017.dmg.aea").startswith(b"BASE-")
+                )
+                loaded = plistlib.loads(zf.read("BuildManifest.plist"))
+                selected = loaded["BuildIdentities"][0]["Manifest"]
+                self.assertEqual(selected["OS"]["Info"]["Path"], "044-18018-018.dmg")
+                self.assertEqual(selected["OS"]["Digest"], b"target-os-digest")
+                self.assertEqual(
+                    selected["iBEC"]["Digest"],
+                    __import__("hashlib").sha384(b"GENERATED-IBEC").digest(),
+                )
+                self.assertEqual(
+                    selected["iBSS"]["Digest"], base_identity["Manifest"]["iBSS"]["Digest"]
+                )
 
     def test_build_replaces_target_and_keeps_base(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -136,7 +136,9 @@ python3 -m venv /tmp/pyimg4-venv
 The helper is not part of the stdlib-only CI suite; `tools/ipsw_manifest.py`
 and `tools/t8027_port.py` are.
 
-The hybrid builder is a byte-level substitution, not a patcher or signer:
+The hybrid builder defaults to byte-level substitution. `--rewrite-manifest`
+makes it manifest-aware for the selected identity; it is still not a signer or
+a device restore:
 
 ```sh
 # Dry run: print every copy operation; writes nothing.
@@ -145,11 +147,13 @@ python3 tools/t8027_port.py hybrid \
   --target-ipsw /path/to/17.7.ipsw \
   --base-ipsw /path/to/26.7.3.ipsw \
   --out /tmp/hybrid.ipsw \
-  --boot-dir /path/to/boot-payload \
+  --ibec /path/to/boot-payload/iBEC.im4p \
+  --rewrite-manifest \
   --dry-run
 
 # Apply after the boot payload exists; this can write a large IPSW.
-python3 tools/t8027_port.py hybrid ... --out /tmp/hybrid.ipsw --boot-dir ...
+python3 tools/t8027_port.py hybrid ... --out /tmp/hybrid.ipsw \
+  --ibec /path/to/boot-payload/iBEC.im4p --rewrite-manifest
 ```
 
 `tools/ipsw_manifest.py` is the stdlib-only BuildManifest reader behind this.
@@ -161,7 +165,8 @@ It supports remote ZIP64 range reads, local `.ipsw`/`.zip`, and raw
 - target iBSS -> external decrypt/patch payload (`iBSS.patch`, `iBSS.boot`);
 - patched target iBSS -> base iBEC slot;
 - target DeviceTree, kernel, rootfs, both cryptex volumes, ramdisk, AOP, GFX,
-  ANE, ISP, AVE, SIO and Multitouch -> their base manifest paths;
+  ANE, ISP, AVE, SIO and Multitouch -> target paths when
+  `--rewrite-manifest` is used (base paths in the default mode);
 - base SEP / RestoreSEP / LLB / iBoot kept, never replaced by target files;
 - cellular models also keep base baseband firmware, but iPad8,5 is Wi-Fi only;
 - a key check for `keys/iPad8,5.txt` and `ibss-17.7`.
@@ -178,13 +183,13 @@ the copy set is explicit and that missing data fails before a device is touched.
 2. **SEP mismatch is unresolved.** The current plan keeps the latest 26.7.3
    SEP while restoring a 17.7 rootfs. `--latest-sep` compatibility has to be
    tested; a SEP boot loop is a likely failure.
-3. **Rootfs container mismatch.** 17.7's `OS` is a plain `.dmg`, while the
-   26.7.3 base slot is `.dmg.aea`. The copy plan preserves the base path;
-   whether `idevicerestore` accepts plain bytes in an `.aea` slot must be
-   tested with a full local pair.
-4. **Hybrid writer is not signature-aware.** It substitutes bytes and
-   preserves the base `BuildManifest.plist`; it does not rewrite digests,
-   patch kernels, decrypt rootfs, or sign. Those remain Phase 2/3 work.
+3. **Rootfs container mismatch is now handled at the manifest layer.**
+   `--rewrite-manifest` writes 17.7's plain `.dmg` at its target path and
+   replaces the selected identity's `Info.Path`/`Digest`; it does not write
+   target bytes into an `.aea` slot. This still needs a full local IPSW test.
+4. **Hybrid writer is not signature-aware.** `--rewrite-manifest` rewrites
+   the selected identity's component entries and the generated iBEC digest;
+   it does not patch kernels, decrypt rootfs, sign, or personalize an IM4M.
 5. **No hardware validation.** PWND, `CUSTOM_BOOT`, iBSS -> Recovery, DART,
    USB timing and the 512-byte descriptor are still unverified on T8027.
 
@@ -195,4 +200,4 @@ iPad8,5 selection, Erase-vs-Upgrade identity selection, local zip manifest
 reading, board/chip/target mismatch rejection, missing-component rejection,
 key lookup, and plan validation.
 
-Current suite: `python3 -m unittest discover -s tests -v` -> 45 tests passing.
+Current suite: `python3 -m unittest discover -s tests -v` -> 46 tests passing.
