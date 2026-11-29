@@ -167,8 +167,13 @@ It supports remote ZIP64 range reads, local `.ipsw`/`.zip`, and raw
 - target DeviceTree, kernel, rootfs, both cryptex volumes, ramdisk, AOP, GFX,
   ANE, ISP, AVE, SIO and Multitouch -> target paths when
   `--rewrite-manifest` is used (base paths in the default mode);
+- target trustcaches and volume hashes (`StaticTrustCache`,
+  `RestoreTrustCache`, `Ap,SystemVolumeCanonicalMetadata`, `SystemVolume`,
+  each Cryptex trustcache/root hash) are replaced with the target versions;
 - base SEP / RestoreSEP / LLB / iBoot kept, never replaced by target files;
 - cellular models also keep base baseband firmware, but iPad8,5 is Wi-Fi only;
+- all rootfs/ramdisk/cryptex companion hashes are target-owned and checked as
+  required components before a plan is emitted;
 - a key check for `keys/iPad8,5.txt` and `ibss-17.7`.
 
 The plan does **not** claim that this hybrid will boot. It only proves that

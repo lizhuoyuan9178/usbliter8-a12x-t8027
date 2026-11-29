@@ -12,8 +12,11 @@ For the selected `iPad8,5` Erase identity (index 4 in both real manifests):
 
 - target-owned components are copied at their **target paths**:
   `DeviceTree`, `RestoreDeviceTree`, `KernelCache`, `RestoreKernelCache`,
-  `RestoreRamDisk`, `OS`, `Cryptex1,AppOS`, `Cryptex1,SystemOS`, `AOP`,
-  `GFX`, `ANE`, `ISP`, `AVE`, `SIO`, `Multitouch`;
+  `RestoreRamDisk`, `RestoreTrustCache`, `OS`, `StaticTrustCache`,
+  `Ap,SystemVolumeCanonicalMetadata`, `SystemVolume`,
+  `Cryptex1,AppOS`, `Cryptex1,AppTrustCache`, `Cryptex1,AppVolume`,
+  `Cryptex1,SystemOS`, `Cryptex1,SystemTrustCache`, `Cryptex1,SystemVolume`,
+  `AOP`, `GFX`, `ANE`, `ISP`, `AVE`, `SIO`, `Multitouch`;
 - the base identity's `Manifest[key]` is replaced with the target entry,
   including the target `Info.Path`, `HashMethod` and `Digest`;
 - the generated iBEC is written at the target iBEC path and its `Digest` is

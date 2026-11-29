@@ -28,7 +28,8 @@ it does not claim a working A12X jailbreak.
 - `tools/build_ibss_payload.sh`: reproducible external-tool chain for
   `iBSS.raw` -> `iBSS.patch` -> `iBSS.boot` -> `iBEC.im4p`
 - `hybrid --rewrite-manifest`: selected-identity manifest rewrite that uses
-  target paths and recomputes the generated iBEC digest
+  target paths, replaces target trustcache/root-hash companions, and
+  recomputes the generated iBEC digest
 - `firmware/usbliter8-t8027-rw-only.uf2`: 174B-handler build, 50,688 bytes
 - `docs/`: T8027 offsets, handler port notes, and virtual-DFU verification
 

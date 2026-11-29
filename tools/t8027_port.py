@@ -140,11 +140,19 @@ REQUIRED_COMPONENTS = (
     "KernelCache",
     "RestoreKernelCache",
     "RestoreRamDisk",
+    "RestoreTrustCache",
     "RestoreSEP",
     "SEP",
     "OS",
+    "StaticTrustCache",
+    "Ap,SystemVolumeCanonicalMetadata",
+    "SystemVolume",
     "Cryptex1,AppOS",
+    "Cryptex1,AppTrustCache",
+    "Cryptex1,AppVolume",
     "Cryptex1,SystemOS",
+    "Cryptex1,SystemTrustCache",
+    "Cryptex1,SystemVolume",
     "AOP",
     "GFX",
     "ANE",
@@ -161,9 +169,17 @@ TARGET_REPLACE_COMPONENTS = (
     "KernelCache",
     "RestoreKernelCache",
     "RestoreRamDisk",
+    "RestoreTrustCache",
     "OS",
+    "StaticTrustCache",
+    "Ap,SystemVolumeCanonicalMetadata",
+    "SystemVolume",
     "Cryptex1,AppOS",
+    "Cryptex1,AppTrustCache",
+    "Cryptex1,AppVolume",
     "Cryptex1,SystemOS",
+    "Cryptex1,SystemTrustCache",
+    "Cryptex1,SystemVolume",
     "AOP",
     "GFX",
     "ANE",
@@ -905,7 +921,7 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     validate.add_argument("--plan", required=True, help="plan JSON")
     validate.add_argument("--target-ipsw", help="local target IPSW to check entry names")
     validate.add_argument("--base-ipsw", help="local base IPSW to check entry names")
-    validate.add_argument("--boot-dir", help="directory with generated iBSS.patch")
+    validate.add_argument("--boot-dir", help="directory with iBSS.patch and iBEC.im4p/iBEC")
     validate.set_defaults(func=_cmd_validate)
 
     hybrid = sub.add_parser("hybrid", help="dry-run or build a base-with-target IPSW")
@@ -913,8 +929,8 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     hybrid.add_argument("--target-ipsw", required=True)
     hybrid.add_argument("--base-ipsw", required=True)
     hybrid.add_argument("--out", required=True)
-    hybrid.add_argument("--boot-dir", help="directory with generated iBSS.patch")
-    hybrid.add_argument("--ibec", help="explicit patched iBEC/iBSS.patch path")
+    hybrid.add_argument("--boot-dir", help="directory with iBSS.patch and iBEC.im4p/iBEC")
+    hybrid.add_argument("--ibec", help="explicit wrapped patched iBEC IM4P (not raw iBSS.patch)")
     hybrid.add_argument("--rewrite-manifest", action="store_true", help="rewrite selected base identity to target paths/digests")
     hybrid.add_argument("--dry-run", action="store_true", help="print copy operations only")
     hybrid.add_argument("--force", action="store_true")
