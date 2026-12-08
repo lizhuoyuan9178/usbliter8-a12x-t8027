@@ -30,7 +30,9 @@ it does not claim a working A12X jailbreak.
 - `hybrid --rewrite-manifest`: selected-identity manifest rewrite that uses
   target paths, replaces target trustcache/root-hash companions, and
   recomputes the generated iBEC digest
-- `firmware/usbliter8-t8027-rw-only.uf2`: 174B-handler build, 50,688 bytes
+- `firmware/usbliter8-t8027-rw-only.uf2`: 174B-handler build for Pico 2, 50,688 bytes
+- `docs/T8027-Windows-Test-Guide.md`: Windows + Waveshare RP2350 USB-A test
+  checklist (Zadig / libirecovery / pyusb, USB-C cabling, LED states)
 - `docs/`: T8027 offsets, handler port notes, and virtual-DFU verification
 
 ## Not included
@@ -40,9 +42,31 @@ ECID/serial numbers, or Apple signing material are included.
 
 ## Build
 
-See `build_t8027_rw.sh`; it requires `PICO_SDK_PATH`, `PICO_BOARD=pico2`, and
-`arm-none-eabi-gcc`. The handler-only build scripts are under
-`usb_req_handler/`.
+Prebuilt UF2s are published on the
+[releases page](https://github.com/lizhuoyuan9178/usbliter8-a12x-t8027/releases);
+the tag workflow rebuilds all four boards and attaches the raw `.uf2` files.
+
+To build locally, `build_t8027_rw.sh` needs `PICO_SDK_PATH` and
+`arm-none-eabi-gcc`:
+
+```sh
+PICO_SDK_PATH=/path/to/pico-sdk PICO_BOARD=pico2 ./build_t8027_rw.sh
+```
+
+Supported `PICO_BOARD` values and their builds:
+
+| `PICO_BOARD` | Board | UF2 size |
+|---|---|---|
+| `pico2` | Raspberry Pi Pico 2 | 50,688 B |
+| `waveshare_rp2350_usb_a` | Waveshare RP2350 USB-A | 51,712 B |
+| `waveshare_rp2350_zero` | Waveshare RP2350 Zero | 51,712 B |
+| `pimoroni_tiny2350` | Pimoroni TINY2350 | 50,688 B |
+| `pico` / `adafruit_feather_rp2040` | RP2040 boards | compiles, but RP2040 reliability is poor — use RP2350 |
+
+Boards without a matching `boards/*.cmake` fall back to `unknown.cmake`
+(GP12/GP13, no LED). Pin the USB pins and LED there before flashing.
+
+The handler-only build scripts are under `usb_req_handler/`.
 
 ## Software verification
 
@@ -66,10 +90,11 @@ See `docs/BUILD_VERIFICATION.md` for the full record.
 
 ## Hardware test plan
 
-When the iPad and RP2350 board are available, follow
-[`docs/HARDWARE_TEST_PLAN.md`](docs/HARDWARE_TEST_PLAN.md). It covers the
-first PWND run, the RW smoke test, failure capture, and rollback. Do not
-start with write commands.
+For a Windows host with a Waveshare RP2350 USB-A and an iPad8,x, follow
+[`docs/T8027-Windows-Test-Guide.md`](docs/T8027-Windows-Test-Guide.md). The
+older [`docs/HARDWARE_TEST_PLAN.md`](docs/HARDWARE_TEST_PLAN.md) was written for
+a bare Pico 2 and a device with a broken Volume Up button; use it only in that
+configuration.
 
 ## A12/A12X downgrade porting
 

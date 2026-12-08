@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Reproducible builds: the firmware embeds __DATE__, so pin it.
+  SOURCE_DATE_EPOCH: "1795867200"
+
 jobs:
   host-tests:
     runs-on: ubuntu-22.04
@@ -26,6 +30,23 @@ jobs:
 
   firmware-build:
     runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - board: pico2
+            size: "50688"
+            sha: "925bbc125e5b35c446628afa9249b759baa557aee9dc1667f89b81b1322db0df"
+          - board: waveshare_rp2350_usb_a
+            size: "51712"
+            sha: "396a46f7b6b35fcaf3071715f209b827aeafe68bef3f620eb83ba213e735e16a"
+          - board: waveshare_rp2350_zero
+            size: "51712"
+            sha: "95d7b9288b2470ff4cd1144939fc329d64491a819533349f8569cc75a3e4222a"
+          - board: pimoroni_tiny2350
+            size: "50688"
+            sha: "6197930cfb032bcfe875d4639f455a992c0c7901dd569f1de7a215ff6494295c"
+    name: firmware (${{ matrix.board }})
     steps:
       - uses: actions/checkout@v4
       - name: Install ARM cross-compiler
@@ -41,16 +62,15 @@ jobs:
       - name: Build RW-only firmware
         env:
           CMAKE_GENERATOR: Ninja
+          PICO_BOARD: ${{ matrix.board }}
         run: |
           export PICO_SDK_PATH="$RUNNER_TEMP/pico-sdk"
-          export PICO_BOARD=pico2
           bash -n build_t8027_rw.sh
           arm-none-eabi-gcc --version | head -1
-          if command -v arm-none-eabi-g++; then arm-none-eabi-g++ --version | head -1; fi
           cmake --version | head -1
           ninja --version
           set +e
-          bash ./build_t8027_rw.sh build-ci > build.log 2>&1
+          bash ./build_t8027_rw.sh "build-$PICO_BOARD" > build.log 2>&1
           status=$?
           cat build.log
           if [ "$status" -ne 0 ]; then
@@ -59,10 +79,14 @@ jobs:
           fi
       - name: Verify UF2 size and hash
         run: |
-          test "$(stat -c%s build-ci/usbliter8-t8027-rw-only.uf2)" = "50688"
-          actual="$(sha256sum build-ci/usbliter8-t8027-rw-only.uf2 | cut -d' ' -f1)"
-          expected="925bbc125e5b35c446628afa9249b759baa557aee9dc1667f89b81b1322db0df"
+          uf2="build-${{ matrix.board }}/usbliter8-t8027-rw-only.uf2"
+          test "$(stat -c%s "$uf2")" = "${{ matrix.size }}"
+          actual="$(sha256sum "$uf2" | cut -d' ' -f1)"
           echo "UF2 SHA-256: $actual"
-          if [ "$actual" != "$expected" ]; then
-            echo "::warning::UF2 hash differs from the documented Ubuntu 22.04 build; check the toolchain."
+          if [ "$actual" != "${{ matrix.sha }}" ]; then
+            echo "::warning::UF2 hash for ${{ matrix.board }} differs from the documented Ubuntu 22.04 build; check the toolchain."
           fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uf2-${{ matrix.board }}
+          path: build-${{ matrix.board }}/usbliter8-t8027-rw-only.uf2

@@ -1,0 +1,80 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  SOURCE_DATE_EPOCH: "1795867200"
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - board: pico2
+            asset: usbliter8-t8027-rw-only-pico2.uf2
+          - board: waveshare_rp2350_usb_a
+            asset: usbliter8-t8027-rw-only-waveshare_rp2350_usb_a.uf2
+          - board: waveshare_rp2350_zero
+            asset: usbliter8-t8027-rw-only-waveshare_rp2350_zero.uf2
+          - board: pimoroni_tiny2350
+            asset: usbliter8-t8027-rw-only-pimoroni_tiny2350.uf2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ARM cross-compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi ninja-build make
+      - name: Check out Pico SDK 2.2.0
+        run: |
+          git clone --depth 1 --branch 2.2.0 \
+            https://github.com/raspberrypi/pico-sdk.git \
+            "$RUNNER_TEMP/pico-sdk"
+          git -C "$RUNNER_TEMP/pico-sdk" submodule update --init --depth 1
+      - name: Build RW-only firmware
+        env:
+          CMAKE_GENERATOR: Ninja
+          PICO_BOARD: ${{ matrix.board }}
+        run: |
+          export PICO_SDK_PATH="$RUNNER_TEMP/pico-sdk"
+          bash ./build_t8027_rw.sh "build-$PICO_BOARD"
+          mkdir -p dist
+          cp "build-$PICO_BOARD/usbliter8-t8027-rw-only.uf2" "dist/${{ matrix.asset }}"
+          sha256sum "dist/${{ matrix.asset }}" > "dist/SHA256SUMS-${{ matrix.board }}.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.board }}
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+      - name: Collect release files
+        run: |
+          ls -l dist
+          cat dist/SHA256SUMS-*.txt | sort -k2 > dist/SHA256SUMS.txt
+          rm -f dist/SHA256SUMS-*.txt
+          cat dist/SHA256SUMS.txt
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "T8027 (A12X) RW-only firmware — ${GITHUB_REF_NAME}" \
+            --prerelease \
+            --notes-file docs/RELEASE_NOTES.md \
+            dist/*.uf2 dist/SHA256SUMS.txt

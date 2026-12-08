@@ -1,5 +1,12 @@
 # T8027 hardware test plan
 
+> **Outdated for the Waveshare RP2350-USB-A + iPad8,1 test.** This plan was
+> written for a bare Pico 2 and the author's iPad, whose Volume Up button is
+> broken. For the Windows + Waveshare test, use
+> [`T8027-Windows-Test-Guide.md`](T8027-Windows-Test-Guide.md). That guide uses
+> the board's USB-A host port, a USB-C to USB-A cable, and the standard
+> Volume Up / Volume Down / Power DFU sequence.
+
 This plan is for the first real-device run after the iPad Pro 2018 and the
 RP2350 board are available. It is deliberately ordered so that a failure is
 diagnosed before any RW command is sent.
