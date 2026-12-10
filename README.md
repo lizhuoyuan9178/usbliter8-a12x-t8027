@@ -96,6 +96,11 @@ older [`docs/HARDWARE_TEST_PLAN.md`](docs/HARDWARE_TEST_PLAN.md) was written for
 a bare Pico 2 and a device with a broken Volume Up button; use it only in that
 configuration.
 
+If you only want the PWND step — prove the exploit lands, nothing else — use
+[`docs/PWND_ONLY.md`](docs/PWND_ONLY.md). It is the short runbook: power
+sequencing, LED table, one-attempt retry rule, and how to confirm `PWND:[...]`
+without Zadig.
+
 ## A12/A12X downgrade porting
 
 The A12 reference downgrade chain, the A12X/T8027 gap table, and the
